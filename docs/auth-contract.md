@@ -17,7 +17,7 @@ All request and response bodies are JSON.
 
 ```jsonc
 // request
-{ "displayName": "Meera Krishnan", "email": "meera@college.edu", "password": "supersecret1" }
+{ "displayName": "Meera Krishnan", "email": "meera@college.edu", "password": "<the user's password>" }
 
 // 201
 {
@@ -33,7 +33,7 @@ send one.
 
 ```jsonc
 // request
-{ "email": "meera@college.edu", "password": "supersecret1" }
+{ "email": "meera@college.edu", "password": "<the user's password>" }
 
 // 200 - same shape as register
 { "token": "...", "user": { "id": "...", "username": "...", "displayName": "...", "email": "..." } }
