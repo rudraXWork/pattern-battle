@@ -1,0 +1,224 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeftIcon, CaretRightIcon, LightbulbIcon } from "@phosphor-icons/react";
+import { JudgePanel } from "@/components/domain/JudgePanel";
+import { Button, DifficultyLabel, Segmented, Skeleton, Tabs } from "@/components/ui";
+import { api } from "@/data/api";
+import { starterJava } from "@/data/mock";
+import { cn } from "@/lib/cn";
+import { thousands } from "@/lib/format";
+import type { Problem, Submission } from "@/data/types";
+
+type Panel = "statement" | "hints" | "submissions";
+
+/**
+ * Full-bleed split view: statement on the left, the Direction A judge console on
+ * the right. The console is untouched - this page only wraps it.
+ */
+export function Solve() {
+  const { id = "" } = useParams();
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [source, setSource] = useState(starterJava);
+  const [panel, setPanel] = useState<Panel>("statement");
+  const [revealed, setRevealed] = useState(0);
+  const [history, setHistory] = useState<Submission[]>([]);
+  const [mobilePane, setMobilePane] = useState<"problem" | "code">("problem");
+
+  useEffect(() => {
+    void api.getProblem(id).then((p) => setProblem(p ?? null));
+    void api.getSubmissions().then((s) => setHistory(s.filter((x) => x.problemId === id)));
+  }, [id]);
+
+  if (!problem) {
+    return (
+      <div className="flex h-[calc(100dvh-4rem)] flex-col gap-3 p-8">
+        <Skeleton className="h-6 w-64" />
+        <Skeleton className="h-full w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[calc(100dvh-4rem)] flex-col">
+      {/* problem bar */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 lg:px-6">
+        <Link
+          to={`/questions?pattern=${problem.patternId}`}
+          className="flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-text"
+        >
+          <ArrowLeftIcon size={13} />
+          {problem.patternName}
+        </Link>
+        <span className="text-dim">/</span>
+        <h1 className="text-[15px] font-semibold text-text-hi">{problem.title}</h1>
+        <DifficultyLabel value={problem.difficulty} />
+        <span className="num ml-auto hidden text-[11.5px] text-faint sm:block">
+          {thousands(problem.solves)} solves &middot; {problem.acceptance.toFixed(1)}% acceptance
+          &middot; +{problem.xp} XP
+        </span>
+      </div>
+
+      {/* below lg the two panes would each be too short to use, so they become a
+          switch instead of a stack - the editor needs full height to be usable */}
+      <div className="shrink-0 border-b border-line px-4 py-2 lg:hidden">
+        <Segmented
+          value={mobilePane}
+          onChange={setMobilePane}
+          options={[
+            { value: "problem", label: "Problem" },
+            { value: "code", label: "Code" },
+          ]}
+        />
+      </div>
+
+      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,42%)_1fr]">
+        {/* left: statement, hints, submissions */}
+        <div
+          className={cn(
+            "min-h-0 flex-col border-line lg:flex lg:border-r",
+            mobilePane === "problem" ? "flex" : "hidden",
+          )}
+        >
+          <Tabs
+            value={panel}
+            onChange={setPanel}
+            options={[
+              { value: "statement", label: "Statement" },
+              { value: "hints", label: "Hints", count: problem.hints.length },
+              { value: "submissions", label: "Submissions", count: history.length },
+            ]}
+            className="shrink-0 px-4 lg:px-6"
+          />
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 lg:px-6">
+            {panel === "statement" && <Statement problem={problem} />}
+
+            {panel === "hints" && (
+              <div className="flex flex-col gap-3">
+                <p className="text-[12.5px] leading-relaxed text-muted">
+                  Hints cost a small XP deduction and are recorded against this problem. They are
+                  ordered, so the first one is the smallest nudge.
+                </p>
+                {problem.hints.map((hint, i) => (
+                  <div
+                    key={i}
+                    className="rounded-md border border-line-strong bg-panel p-3.5"
+                  >
+                    {i < revealed ? (
+                      <p className="text-[13px] leading-relaxed text-text">{hint}</p>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex items-center gap-2 text-[13px] text-muted">
+                          <LightbulbIcon size={14} />
+                          Hint {i + 1}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={i > revealed}
+                          onClick={() => setRevealed(i + 1)}
+                        >
+                          Reveal {i === 0 ? "" : `(-${5 * (i + 1)} XP)`}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {panel === "submissions" && (
+              <div className="flex flex-col">
+                {history.length === 0 && (
+                  <p className="text-[13px] text-muted">No submissions on this problem yet.</p>
+                )}
+                {history.map((s) => (
+                  <div key={s.id} className="rule flex items-center gap-3 py-3 last:border-0">
+                    <span
+                      className={cn(
+                        "text-[13px] font-semibold",
+                        s.verdict === "ACCEPTED" ? "text-success" : "text-danger",
+                      )}
+                    >
+                      {s.verdict.replace(/_/g, " ").toLowerCase()}
+                    </span>
+                    <span className="num ml-auto text-[11.5px] text-faint">
+                      {s.testsPassed}/{s.totalTests} &middot; {s.executionTimeMs}ms
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* right: the console, exactly as designed */}
+        <div
+          className={cn(
+            "min-h-0 flex-col bg-bg lg:flex",
+            mobilePane === "code" ? "flex" : "hidden",
+          )}
+        >
+          <JudgePanel
+            problem={problem}
+            source={source}
+            onSourceChange={setSource}
+            onSubmitted={(s) => setHistory((h) => [s, ...h])}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Statement({ problem }: { problem: Problem }) {
+  return (
+    <article className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 text-[13.5px] leading-relaxed text-text">
+        {problem.statementMd.split("\n\n").map((block, i) =>
+          block.startsWith("###") ? (
+            <h3 key={i} className="mt-2 text-[12px] font-semibold tracking-wide text-text-hi">
+              {block.replace(/^###\s*/, "")}
+            </h3>
+          ) : block.startsWith("- ") ? (
+            <ul key={i} className="flex flex-col gap-1.5 pl-1">
+              {block.split("\n").map((line, j) => (
+                <li key={j} className="num flex gap-2 text-[12.5px] text-muted">
+                  <CaretRightIcon size={11} className="mt-1 shrink-0 text-dim" />
+                  {line.replace(/^-\s*/, "")}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p key={i}>{block}</p>
+          ),
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3">
+        {problem.samples.map((sample, i) => (
+          <div key={i} className="overflow-hidden rounded-md border border-line-strong">
+            <div className="num border-b border-line bg-panel px-3 py-2 text-[10px] tracking-[0.06em] text-muted uppercase">
+              Sample {i + 1}
+            </div>
+            <div className="grid sm:grid-cols-2">
+              <div className="border-line p-3 sm:border-r">
+                <p className="num mb-1.5 text-[10px] text-faint uppercase">input</p>
+                <pre className="num text-[12px] whitespace-pre-wrap text-text">{sample.input}</pre>
+              </div>
+              <div className="p-3">
+                <p className="num mb-1.5 text-[10px] text-faint uppercase">output</p>
+                <pre className="num text-[12px] whitespace-pre-wrap text-text">{sample.expected}</pre>
+              </div>
+            </div>
+            {sample.explanation && (
+              <p className="border-t border-line px-3 py-2.5 text-[12.5px] text-muted">
+                {sample.explanation}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
