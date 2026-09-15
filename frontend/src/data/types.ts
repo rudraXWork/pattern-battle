@@ -215,6 +215,19 @@ export interface UserProfile {
   githubHandle: string;
 }
 
+/**
+ * anonymous  - never signed in, gets bounced to /login
+ * guest      - chose "look around first", can browse, cannot be credited
+ * authenticated - holds a token from the backend
+ */
+export type SessionStatus = "anonymous" | "guest" | "authenticated";
+
+export interface Session {
+  status: SessionStatus;
+  userId: string | null;
+  email: string | null;
+}
+
 export type ThreadState = "OPEN" | "ANSWERED" | "UNDER_REVIEW";
 
 export interface Answer {

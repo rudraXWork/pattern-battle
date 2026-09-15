@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { GearSixIcon, ListIcon, SignOutIcon, UserIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { Avatar } from "@/components/ui";
 import { NotificationBell } from "./NotificationBell";
 import { ToastHost } from "./ToastHost";
 import { useAppState } from "@/data/store";
+import { api } from "@/data/api";
 import { userStats } from "@/data/mock";
 
 const primaryNav = [
@@ -46,7 +47,8 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const location = useLocation();
-  const { profile } = useAppState();
+  const navigate = useNavigate();
+  const { profile, session } = useAppState();
 
   useEffect(() => {
     setMenuOpen(false);
@@ -108,7 +110,9 @@ export function AppShell() {
                       <p className="text-[13px] font-semibold text-text-hi">
                         {profile.displayName}
                       </p>
-                      <p className="num text-[11px] text-muted">@{profile.username}</p>
+                      <p className="num text-[11px] text-muted">
+                        {session.status === "guest" ? "browsing as guest" : `@${profile.username}`}
+                      </p>
                     </div>
                     <MenuItem to="/profile" icon={<UserIcon size={14} />}>
                       Profile
@@ -116,9 +120,18 @@ export function AppShell() {
                     <MenuItem to="/settings" icon={<GearSixIcon size={14} />}>
                       Settings
                     </MenuItem>
-                    <MenuItem to="/login" icon={<SignOutIcon size={14} />}>
+                    <button
+                      onClick={async () => {
+                        await api.auth.logout();
+                        navigate("/login", { replace: true });
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-text transition-colors hover:bg-panel"
+                    >
+                      <span className="text-muted">
+                        <SignOutIcon size={14} />
+                      </span>
                       Log out
-                    </MenuItem>
+                    </button>
                   </div>
                 </>
               )}

@@ -1,6 +1,14 @@
 import { useSyncExternalStore } from "react";
 import * as mock from "./mock";
-import type { AppNotification, OrgEvent, Preferences, Thread, UserProfile } from "./types";
+import { clearToken, setToken, type AuthResponse } from "./auth";
+import type {
+  AppNotification,
+  OrgEvent,
+  Preferences,
+  Session,
+  Thread,
+  UserProfile,
+} from "./types";
 
 /**
  * Session store.
@@ -31,6 +39,7 @@ interface State {
   notifications: AppNotification[];
   preferences: Preferences;
   profile: UserProfile;
+  session: Session;
   /** transient, never persisted */
   toasts: Toast[];
 }
@@ -104,6 +113,7 @@ const initialState: State = {
     college: "",
     githubHandle: "",
   },
+  session: { status: "anonymous", userId: null, email: null },
   toasts: [],
 };
 
@@ -120,6 +130,7 @@ function hydrate(): State {
       // merge so preferences added in a later build still get their default
       preferences: { ...initialState.preferences, ...saved.preferences },
       profile: { ...initialState.profile, ...saved.profile },
+      session: saved.session ?? initialState.session,
       toasts: [],
     };
   } catch {
@@ -352,6 +363,40 @@ export const store = {
     set({ profile: { ...state.profile, ...patch } });
   },
 
+  /**
+   * Called after a successful register or login. The profile shown across the
+   * app comes from the signed-in user, which is why the dashboard stops saying
+   * "Roshan" once somebody else signs up.
+   */
+  startSession(auth: AuthResponse) {
+    setToken(auth.token);
+    set({
+      session: { status: "authenticated", userId: auth.user.id, email: auth.user.email },
+      profile: {
+        ...state.profile,
+        displayName: auth.user.displayName,
+        username: auth.user.username,
+      },
+    });
+  },
+
+  /** "Look around first, without an account" - can browse, cannot be credited. */
+  startGuestSession() {
+    set({
+      session: { status: "guest", userId: null, email: null },
+      profile: { ...state.profile, displayName: "Guest", username: "guest" },
+    });
+  },
+
+  endSession() {
+    clearToken();
+    set({
+      session: { status: "anonymous", userId: null, email: null },
+      profile: initialState.profile,
+      notifications: state.notifications.map((n) => ({ ...n, read: true })),
+    });
+  },
+
   /** Throws away everything posted locally and returns to the seeded content. */
   resetLocalData() {
     try {
@@ -359,7 +404,9 @@ export const store = {
     } catch {
       // ignore
     }
-    state = initialState;
+    // keep whoever is signed in; this clears content, not the session
+    state = { ...initialState, session: state.session, profile: state.profile };
+    persist();
     listeners.forEach((l) => l());
   },
 };

@@ -15,6 +15,7 @@
  */
 import * as mock from "./mock";
 import { store } from "./store";
+import * as auth from "./auth";
 import type {
   Achievement,
   ActivityEntry,
@@ -48,7 +49,41 @@ export const api = {
   getProblem: (id: string): Promise<Problem | undefined> =>
     delay(mock.problems.find((p) => p.id === id)),
 
-  getStats: (): Promise<UserStats> => delay(mock.userStats),
+  /**
+   * Auth. Thin pass-through so components never import `auth.ts` directly and
+   * the store is always updated in one place after a successful call.
+   */
+  auth: {
+    register: async (input: auth.RegisterInput) => {
+      const result = await auth.register(input);
+      store.startSession(result);
+      return result;
+    },
+    login: async (input: auth.LoginInput) => {
+      const result = await auth.login(input);
+      store.startSession(result);
+      return result;
+    },
+    continueAsGuest: () => store.startGuestSession(),
+    logout: async () => {
+      await auth.logout();
+      store.endSession();
+    },
+    me: auth.me,
+  },
+
+  /**
+   * Stats are per-user data the backend owns. Until it does, the seeded numbers
+   * stand in, but the identity comes from whoever is actually signed in.
+   */
+  getStats: (): Promise<UserStats> => {
+    const { profile } = store.snapshot();
+    return delay({
+      ...mock.userStats,
+      displayName: profile.displayName,
+      username: profile.username,
+    });
+  },
 
   getActivity: (): Promise<ActivityEntry[]> => delay(mock.activity),
 
