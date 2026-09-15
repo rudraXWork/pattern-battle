@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { Page, PageHeader } from "@/components/layout/AppShell";
 import {
   Button,
@@ -11,6 +12,7 @@ import {
   SectionTitle,
 } from "@/components/ui";
 import { store, useAppState } from "@/data/store";
+import { api } from "@/data/api";
 import { cn } from "@/lib/cn";
 
 /**
@@ -20,6 +22,7 @@ import { cn } from "@/lib/cn";
  */
 export function Settings() {
   const { preferences, profile } = useAppState();
+  const navigate = useNavigate();
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
@@ -195,7 +198,7 @@ export function Settings() {
         open={signOutOpen}
         onClose={() => setSignOutOpen(false)}
         title="Sign out?"
-        description="There is no real auth session yet, so this only returns you to the login page."
+        description="Clears your session on this device and returns you to the login page."
         footer={
           <>
             <Button variant="ghost" onClick={() => setSignOutOpen(false)}>
@@ -203,9 +206,10 @@ export function Settings() {
             </Button>
             <Button
               variant="danger"
-              onClick={() => {
+              onClick={async () => {
                 setSignOutOpen(false);
-                window.location.href = "/login";
+                await api.auth.logout();
+                navigate("/login", { replace: true });
               }}
             >
               Sign out

@@ -1,14 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowRightIcon, EnvelopeSimpleIcon, GithubLogoIcon, GoogleLogoIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { Button, Input } from "@/components/ui";
 import { Logo } from "@/components/layout/AppShell";
+import { api } from "@/data/api";
+import { AuthError } from "@/data/auth";
 import { cn } from "@/lib/cn";
 
 type Mode = "login" | "signup";
 
 export function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // come back to wherever the guard interrupted, not always the dashboard
+  const redirectTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,10 +37,28 @@ export function Login() {
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length) return;
+
     setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 600));
-    setSubmitting(false);
-    navigate("/dashboard");
+    try {
+      if (mode === "signup") {
+        await api.auth.register({ displayName: name, email, password });
+      } else {
+        await api.auth.login({ email, password });
+      }
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      const message =
+        err instanceof AuthError ? err.message : "Could not reach the server. Try again.";
+      const field = err instanceof AuthError ? err.field : undefined;
+      setErrors({ [field ?? "email"]: message });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function continueAsGuest() {
+    api.auth.continueAsGuest();
+    navigate(redirectTo, { replace: true });
   }
 
   return (
@@ -169,7 +192,7 @@ export function Login() {
           </p>
 
           <button
-            onClick={() => navigate("/dashboard")}
+            onClick={continueAsGuest}
             className={cn(
               "mt-8 w-full rounded-sm border border-dashed border-control py-2.5 text-xs text-muted",
               "transition-colors hover:border-control-hi hover:text-text",
@@ -177,6 +200,11 @@ export function Login() {
           >
             Look around first, without an account
           </button>
+
+          <p className="mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-faint">
+            Preview build. Accounts are not connected to a server yet, so signing up creates a local
+            profile on this device only and no password is stored anywhere.
+          </p>
         </div>
       </div>
     </div>
