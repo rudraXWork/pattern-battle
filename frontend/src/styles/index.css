@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+/*
+  Pattern Battle design tokens.
+  Source of truth: Direction A on the design canvas (Console + Arena merge).
+  Dark is the only theme shipped in v1. Every color below is a variable so a
+  light theme is a token swap, not a rewrite.
+*/
+@theme {
+  /* surfaces, darkest to lightest */
+  --color-bg: #0a0d11;
+  --color-surface: #0f141a;
+  --color-panel: #121821;
+  --color-raised: #161d27;
+
+  /* lines */
+  --color-line: #1a2028;
+  --color-line-soft: #141920;
+  --color-line-strong: #202834;
+  --color-control: #262e38;
+  --color-control-hi: #3a4453;
+
+  /* text */
+  --color-text-hi: #f2f5f8;
+  --color-text: #dce3ea;
+  --color-muted: #6b7684;
+  --color-faint: #4c5561;
+  --color-dim: #3a4149;
+
+  /* single accent */
+  --color-accent: #5eead4;
+  --color-accent-ink: #08221d;
+  --color-accent-weak: #1d3b3a;
+
+  /* semantic, used only for state - never as decoration */
+  --color-success: #4ade80;
+  --color-warn: #e3b341;
+  --color-danger: #e06c75;
+  --color-locked: #3a4149;
+
+  /* type */
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* shape lock: sharp. nothing above 4px except circles (avatars). */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+
+  /* motion */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 380ms;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* one focus treatment for the whole product */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--color-bg);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-control);
+    border: 2px solid var(--color-bg);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-control-hi);
+  }
+}
+
+@layer utilities {
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* hairline used across tables and panels, keeps 1px true on hidpi */
+  .rule {
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  .grid-fade {
+    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
