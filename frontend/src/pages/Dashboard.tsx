@@ -64,8 +64,9 @@ export function Dashboard() {
     });
   }, []);
 
-  const nextProblem = problems.find((p) => !p.solvedByMe && p.patternId === "p-two-pointers");
-  const recommended = problems.filter((p) => !p.solvedByMe).slice(0, 4);
+  const ownProblems = problems.filter((p) => p.source === "OWN");
+  const nextProblem = ownProblems.find((p) => !p.solvedByMe && p.patternId === "p-two-pointers");
+  const recommended = ownProblems.filter((p) => !p.solvedByMe).slice(0, 4);
   const upcomingEvent = events.find((e) => e.registered);
   const openBattle = battles[0];
 

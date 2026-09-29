@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRightIcon, CheckIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowSquareOutIcon, CheckIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { Page, PageHeader } from "@/components/layout/AppShell";
 import { RoadmapMap } from "@/components/domain/RoadmapMap";
 import { Button, Modal, ProgressLine, Skeleton, DifficultyLabel } from "@/components/ui";
@@ -22,6 +22,9 @@ export function Roadmap() {
     if (!selected) return;
     void api.getProblemsByPattern(selected.id).then(setPatternProblems);
   }, [selected]);
+
+  const ownProblems = patternProblems.filter((p) => p.source === "OWN");
+  const leetcodeProblems = patternProblems.filter((p) => p.source === "LEETCODE");
 
   const mastered = patterns.filter((p) => p.status === "MASTERED").length;
   const totalSolved = patterns.reduce((sum, p) => sum + p.solved, 0);
@@ -91,12 +94,12 @@ export function Roadmap() {
             </div>
 
             <div className="flex flex-col">
-              {patternProblems.length === 0 && (
+              {ownProblems.length === 0 && (
                 <p className="py-3 text-[13px] text-muted">
                   Problems for this pattern are still in content review.
                 </p>
               )}
-              {patternProblems.map((p) => (
+              {ownProblems.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => navigate(`/questions/${p.id}`)}
@@ -112,6 +115,30 @@ export function Roadmap() {
                 </button>
               ))}
             </div>
+
+            {leetcodeProblems.length > 0 && (
+              <div className="flex flex-col">
+                <p className="num mb-1 text-[10px] tracking-[0.06em] text-muted uppercase">
+                  Extra practice on LeetCode
+                </p>
+                {leetcodeProblems.map((p) => (
+                  <a
+                    key={p.id}
+                    href={p.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rule group flex items-center gap-3 py-2.5 text-left transition-colors last:border-0 hover:text-accent"
+                  >
+                    <ArrowSquareOutIcon size={13} className="shrink-0 text-dim group-hover:text-accent" />
+                    <span className="num w-10 shrink-0 text-[11px] text-faint">{p.externalNumber}.</span>
+                    <span className="flex-1 truncate text-[13.5px]">{p.title}</span>
+                    <DifficultyLabel value={p.difficulty} />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            <p className="rounded-sm border border-dashed border-line px-3 py-2 text-[12.5px] text-muted">More questions will be added soon.</p>
 
             {selected.milestone && (
               <p className="border-t border-line pt-3 text-[12.5px] text-muted">

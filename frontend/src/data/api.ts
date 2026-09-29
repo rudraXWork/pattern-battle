@@ -14,6 +14,7 @@
  * No component imports from `mock.ts` directly - that keeps the swap to one file.
  */
 import * as mock from "./mock";
+import { leetcodeProblems } from "./leetcode";
 import { store } from "./store";
 import * as auth from "./auth";
 import type {
@@ -31,6 +32,13 @@ import type {
 
 const LATENCY = 220;
 
+/*
+  Our own problems first, then LeetCode practice links. When the backend lands
+  the link-out rows can come from the same endpoint (plan.md: room_problems has a
+  source column), or stay a static list - either way only this line changes.
+*/
+const allProblems: Problem[] = [...mock.problems, ...leetcodeProblems];
+
 function delay<T>(value: T, ms = LATENCY): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
@@ -41,13 +49,13 @@ export const api = {
   getPattern: (id: string): Promise<Pattern | undefined> =>
     delay(mock.patterns.find((p) => p.id === id)),
 
-  getProblems: (): Promise<Problem[]> => delay(mock.problems),
+  getProblems: (): Promise<Problem[]> => delay(allProblems),
 
   getProblemsByPattern: (patternId: string): Promise<Problem[]> =>
-    delay(mock.problems.filter((p) => p.patternId === patternId)),
+    delay(allProblems.filter((p) => p.patternId === patternId)),
 
   getProblem: (id: string): Promise<Problem | undefined> =>
-    delay(mock.problems.find((p) => p.id === id)),
+    delay(allProblems.find((p) => p.id === id)),
 
   /**
    * Auth. Thin pass-through so components never import `auth.ts` directly and

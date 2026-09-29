@@ -92,6 +92,7 @@ function problem(
       "Both pointers only ever move inward, so the scan is linear.",
     ],
     xp,
+    source: "OWN",
   };
 }
 
