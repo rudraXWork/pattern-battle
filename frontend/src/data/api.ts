@@ -28,6 +28,7 @@ import type {
   Thread,
   UserStats,
   Verdict,
+  Language,
 } from "./types";
 
 const LATENCY = 220;
@@ -148,6 +149,7 @@ export const api = {
   submit: async (
     problemId: string,
     sourceCode: string,
+    language: Language,
     onStage?: (verdict: Verdict) => void,
   ): Promise<Submission> => {
     const problem = mock.problems.find((p) => p.id === problemId);
@@ -157,8 +159,8 @@ export const api = {
     await delay(null, 900);
 
     const totalTests = 12;
-    // deterministic-ish outcome so the demo is stable: empty body fails
-    const looksEmpty = !/\S/.test(sourceCode.replace(/\/\/.*$/gm, "").replace(/[{}();\s]|import|class|public|static|void|main|String|args/g, ""));
+    // deterministic outcome so the demo is stable: the untouched starter fails
+    const looksEmpty = sourceCode.trim() === mock.starters[language].trim();
     const verdict: Verdict = looksEmpty ? "WRONG_ANSWER" : "ACCEPTED";
     const testsPassed = verdict === "ACCEPTED" ? totalTests : 9;
 
@@ -166,7 +168,7 @@ export const api = {
       id: `s${Date.now()}`,
       problemId,
       problemTitle: problem?.title ?? "Unknown",
-      language: "JAVA",
+      language,
       sourceCode,
       verdict,
       testsPassed,

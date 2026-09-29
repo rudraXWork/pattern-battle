@@ -59,7 +59,7 @@ function seedNotifications(): AppNotification[] {
       id: "n2",
       kind: "ANSWER",
       title: "New answer on your question",
-      body: "Priya answered \"Time limit exceeded on Priority Filter\"",
+      body: "Priya answered \"Time limit exceeded on Widest Container\"",
       at: "2026-09-15T05:42:00Z",
       read: false,
       href: "/doubts/t2",
@@ -84,11 +84,11 @@ function seedNotifications(): AppNotification[] {
     {
       id: "n5",
       kind: "VERDICT",
-      title: "Accepted: Container Yield",
+      title: "Accepted: Sorted Pair Sum",
       body: "12 of 12 tests passed in 84ms",
       at: "2026-09-14T09:12:00Z",
       read: true,
-      href: "/questions/q2",
+      href: "/questions/q12",
     },
   ];
 }

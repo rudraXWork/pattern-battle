@@ -1,6 +1,7 @@
 import type {
   Achievement,
   ActivityEntry,
+  Language,
   Battle,
   OrgEvent,
   Pattern,
@@ -9,116 +10,58 @@ import type {
   Thread,
   UserStats,
 } from "./types";
+import { bank } from "./bank";
 
 /*
-  Mock content for development only. Every problem title here is a placeholder
-  standing in for Engineek-authored content - the real statements, samples and
-  tests come from the problems/ packages once content review lands. Nothing in
-  this file is sourced from another platform.
+  Mock content for development only. Problems come from bank.ts, a placeholder
+  bank (5 per pattern) that the content team's own problems will replace.
+  Popularity numbers and "solved" flags below are fake demo state.
 */
 
 export const patterns: Pattern[] = [
-  { id: "p-arrays", slug: "arrays", name: "Arrays", blurb: "Indexing, scanning and in-place work.", status: "MASTERED", solved: 10, total: 10, requires: [], x: 0, y: 220 },
-  { id: "p-strings", slug: "strings", name: "Strings", blurb: "Character scans, building and parsing.", status: "MASTERED", solved: 10, total: 10, requires: ["p-arrays"], x: 200, y: 120, milestone: "Fundamentals" },
-  { id: "p-two-pointers", slug: "two-pointers", name: "Two Pointers", blurb: "Converging and trailing index pairs.", status: "IN_PROGRESS", solved: 2, total: 10, requires: ["p-arrays"], x: 200, y: 320 },
-  { id: "p-sliding-window", slug: "sliding-window", name: "Sliding Window", blurb: "Maintain a running window over a sequence.", status: "AVAILABLE", solved: 0, total: 10, requires: ["p-two-pointers"], x: 400, y: 320 },
-  { id: "p-hashing", slug: "hashmap-hashset", name: "HashMap & HashSet", blurb: "Constant-time lookup to trade space for time.", status: "AVAILABLE", solved: 0, total: 10, requires: ["p-strings"], x: 400, y: 120 },
-  { id: "p-recursion", slug: "recursion-backtracking", name: "Recursion & Backtracking", blurb: "Self-similar problems and search with undo.", status: "LOCKED", solved: 0, total: 10, requires: ["p-hashing"], x: 620, y: 60, milestone: "Thinking recursively" },
-  { id: "p-linked-lists", slug: "linked-lists", name: "Linked Lists", blurb: "Pointer surgery without index access.", status: "LOCKED", solved: 0, total: 10, requires: ["p-two-pointers"], x: 620, y: 240 },
-  { id: "p-stacks", slug: "stacks", name: "Stacks", blurb: "Last in, first out, and monotonic tricks.", status: "LOCKED", solved: 0, total: 10, requires: ["p-linked-lists"], x: 620, y: 400 },
-  { id: "p-queues", slug: "queues-deques", name: "Queues & Deques", blurb: "Order-preserving buffers and both-end access.", status: "LOCKED", solved: 0, total: 10, requires: ["p-stacks"], x: 820, y: 400 },
-  { id: "p-binary-search", slug: "binary-search", name: "Binary Search", blurb: "Halving a sorted or monotonic search space.", status: "LOCKED", solved: 0, total: 10, requires: ["p-sliding-window"], x: 820, y: 240, milestone: "Log-time thinking" },
-  { id: "p-sorting", slug: "sorting-intervals-greedy", name: "Sorting, Intervals & Greedy", blurb: "Order first, then take the locally best step.", status: "LOCKED", solved: 0, total: 10, requires: ["p-binary-search"], x: 1020, y: 240 },
-  { id: "p-trees", slug: "trees-bst", name: "Trees & BST", blurb: "Traversals and ordered hierarchies.", status: "LOCKED", solved: 0, total: 10, requires: ["p-recursion"], x: 820, y: 60 },
-  { id: "p-heap", slug: "heap-priority-queue", name: "Heap & Priority Queue", blurb: "Always reach the smallest or largest first.", status: "LOCKED", solved: 0, total: 10, requires: ["p-trees"], x: 1020, y: 60 },
-  { id: "p-graphs", slug: "graphs", name: "Graphs", blurb: "Nodes, edges, traversal and shortest paths.", status: "LOCKED", solved: 0, total: 10, requires: ["p-trees", "p-queues"], x: 1220, y: 160, milestone: "Serious territory" },
-  { id: "p-dp", slug: "dynamic-programming", name: "Dynamic Programming", blurb: "Overlapping subproblems, remembered.", status: "LOCKED", solved: 0, total: 10, requires: ["p-graphs", "p-sorting"], x: 1420, y: 240, milestone: "The final climb" },
+  { id: "p-arrays", slug: "arrays", name: "Arrays", blurb: "Indexing, scanning and in-place work.", status: "MASTERED", solved: 5, total: 5, requires: [], x: 0, y: 220 },
+  { id: "p-strings", slug: "strings", name: "Strings", blurb: "Character scans, building and parsing.", status: "MASTERED", solved: 5, total: 5, requires: ["p-arrays"], x: 200, y: 120, milestone: "Fundamentals" },
+  { id: "p-two-pointers", slug: "two-pointers", name: "Two Pointers", blurb: "Converging and trailing index pairs.", status: "IN_PROGRESS", solved: 2, total: 5, requires: ["p-arrays"], x: 200, y: 320 },
+  { id: "p-sliding-window", slug: "sliding-window", name: "Sliding Window", blurb: "Maintain a running window over a sequence.", status: "AVAILABLE", solved: 0, total: 5, requires: ["p-two-pointers"], x: 400, y: 320 },
+  { id: "p-hashing", slug: "hashmap-hashset", name: "HashMap & HashSet", blurb: "Constant-time lookup to trade space for time.", status: "AVAILABLE", solved: 0, total: 5, requires: ["p-strings"], x: 400, y: 120 },
+  { id: "p-recursion", slug: "recursion-backtracking", name: "Recursion & Backtracking", blurb: "Self-similar problems and search with undo.", status: "LOCKED", solved: 0, total: 5, requires: ["p-hashing"], x: 620, y: 60, milestone: "Thinking recursively" },
+  { id: "p-linked-lists", slug: "linked-lists", name: "Linked Lists", blurb: "Pointer surgery without index access.", status: "LOCKED", solved: 0, total: 5, requires: ["p-two-pointers"], x: 620, y: 240 },
+  { id: "p-stacks", slug: "stacks", name: "Stacks", blurb: "Last in, first out, and monotonic tricks.", status: "LOCKED", solved: 0, total: 5, requires: ["p-linked-lists"], x: 620, y: 400 },
+  { id: "p-queues", slug: "queues-deques", name: "Queues & Deques", blurb: "Order-preserving buffers and both-end access.", status: "LOCKED", solved: 0, total: 5, requires: ["p-stacks"], x: 820, y: 400 },
+  { id: "p-binary-search", slug: "binary-search", name: "Binary Search", blurb: "Halving a sorted or monotonic search space.", status: "LOCKED", solved: 0, total: 5, requires: ["p-sliding-window"], x: 820, y: 240, milestone: "Log-time thinking" },
+  { id: "p-sorting", slug: "sorting-intervals-greedy", name: "Sorting, Intervals & Greedy", blurb: "Order first, then take the locally best step.", status: "LOCKED", solved: 0, total: 5, requires: ["p-binary-search"], x: 1020, y: 240 },
+  { id: "p-trees", slug: "trees-bst", name: "Trees & BST", blurb: "Traversals and ordered hierarchies.", status: "LOCKED", solved: 0, total: 5, requires: ["p-recursion"], x: 820, y: 60 },
+  { id: "p-heap", slug: "heap-priority-queue", name: "Heap & Priority Queue", blurb: "Always reach the smallest or largest first.", status: "LOCKED", solved: 0, total: 5, requires: ["p-trees"], x: 1020, y: 60 },
+  { id: "p-graphs", slug: "graphs", name: "Graphs", blurb: "Nodes, edges, traversal and shortest paths.", status: "LOCKED", solved: 0, total: 5, requires: ["p-trees", "p-queues"], x: 1220, y: 160, milestone: "Serious territory" },
+  { id: "p-dp", slug: "dynamic-programming", name: "Dynamic Programming", blurb: "Overlapping subproblems, remembered.", status: "LOCKED", solved: 0, total: 5, requires: ["p-graphs", "p-sorting"], x: 1420, y: 240, milestone: "The final climb" },
 ];
 
-const statement = `You are given an array of integers and a target value.
+const patternName = (id: string) => patterns.find((p) => p.id === id)?.name ?? id;
 
-Return the pair of indices whose values meet the checkpoint condition
-described below, or an empty array when no such pair exists.
+// demo state: Arrays and Strings done, first two Two Pointers problems done
+const solvedIds = new Set(["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11", "q12"]);
+const fakeSolves = { EASY: 6000, MEDIUM: 2800, HARD: 900 };
+const fakeAcceptance = { EASY: 71.4, MEDIUM: 45.2, HARD: 23.8 };
 
-### Input format
-
-The first line contains two integers, n and target.
-The second line contains n space-separated integers.
-
-### Output format
-
-Two space-separated indices in increasing order, or an empty line.
-
-### Constraints
-
-- 2 <= n <= 200000
-- -10^9 <= a[i] <= 10^9
-- The answer is unique when it exists.`;
-
-function problem(
-  id: string,
-  title: string,
-  patternId: string,
-  patternName: string,
-  difficulty: Problem["difficulty"],
-  solves: number,
-  acceptance: number,
-  solvedByMe: boolean,
-  xp: number,
-  attempts = 0,
-): Problem {
-  return {
-    id,
-    slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    title,
-    patternId,
-    patternName,
-    difficulty,
-    solves,
-    acceptance,
-    solvedByMe,
-    bookmarked: false,
-    attempts,
-    timeLimitMs: 2000,
-    memoryLimitMb: 256,
-    statementMd: statement,
-    samples: [
-      { input: "5 9\n2 7 11 15 1", expected: "0 1", explanation: "The values at indices 0 and 1 meet the condition." },
-      { input: "3 6\n3 2 4", expected: "1 2" },
-    ],
-    hints: [
-      "What can you say about the pair once the array is sorted?",
-      "If one pointer moves right, what does that do to the running sum?",
-      "Both pointers only ever move inward, so the scan is linear.",
-    ],
-    xp,
-    source: "OWN",
-  };
-}
-
-export const problems: Problem[] = [
-  problem("q1", "Checkpoint Pair", "p-two-pointers", "Two Pointers", "EASY", 6214, 68.2, true, 40),
-  problem("q2", "Container Yield", "p-two-pointers", "Two Pointers", "MEDIUM", 3082, 47.1, true, 70),
-  problem("q3", "Priority Filter", "p-two-pointers", "Two Pointers", "MEDIUM", 2190, 41.8, false, 70, 2),
-  problem("q4", "Merge Boundary", "p-two-pointers", "Two Pointers", "HARD", 874, 24.3, false, 110),
-  problem("q5", "Sorted Merge Gap", "p-two-pointers", "Two Pointers", "EASY", 5003, 72.6, false, 40),
-  problem("q6", "Trailing Window Sum", "p-sliding-window", "Sliding Window", "EASY", 4410, 70.1, false, 40),
-  problem("q7", "Longest Clean Run", "p-sliding-window", "Sliding Window", "MEDIUM", 2755, 44.9, false, 70),
-  problem("q8", "Budget Window", "p-sliding-window", "Sliding Window", "MEDIUM", 1980, 39.4, false, 70),
-  problem("q9", "Anagram Buckets", "p-hashing", "HashMap & HashSet", "EASY", 5821, 74.8, false, 40),
-  problem("q10", "Duplicate Within K", "p-hashing", "HashMap & HashSet", "MEDIUM", 2301, 46.2, false, 70),
-  problem("q11", "Reverse In Place", "p-strings", "Strings", "EASY", 7702, 81.4, true, 40),
-  problem("q12", "Token Compaction", "p-strings", "Strings", "MEDIUM", 1644, 38.7, false, 70),
-  problem("q13", "Rotate Segment", "p-arrays", "Arrays", "EASY", 8120, 77.3, true, 40),
-  problem("q14", "Prefix Balance", "p-arrays", "Arrays", "MEDIUM", 2890, 43.5, true, 70),
-  problem("q15", "Partition Cost", "p-arrays", "Arrays", "HARD", 690, 21.9, false, 110),
-];
+export const problems: Problem[] = bank.map((b, i) => ({
+  ...b,
+  slug: b.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  patternName: patternName(b.patternId),
+  solves: fakeSolves[b.difficulty] - i * 37,
+  acceptance: fakeAcceptance[b.difficulty],
+  solvedByMe: solvedIds.has(b.id),
+  bookmarked: false,
+  attempts: b.id === "q14" ? 2 : 0,
+  timeLimitMs: 2000,
+  memoryLimitMb: 256,
+  source: "OWN",
+}));
 
 export const submissions: Submission[] = [
   {
     id: "s1",
-    problemId: "q2",
-    problemTitle: "Container Yield",
+    problemId: "q12",
+    problemTitle: "Sorted Pair Sum",
     language: "JAVA",
     sourceCode: "class Solution { }",
     verdict: "ACCEPTED",
@@ -130,8 +73,8 @@ export const submissions: Submission[] = [
   },
   {
     id: "s2",
-    problemId: "q3",
-    problemTitle: "Priority Filter",
+    problemId: "q14",
+    problemTitle: "Widest Container",
     language: "JAVA",
     sourceCode: "class Solution { }",
     verdict: "WRONG_ANSWER",
@@ -143,8 +86,8 @@ export const submissions: Submission[] = [
   },
   {
     id: "s3",
-    problemId: "q3",
-    problemTitle: "Priority Filter",
+    problemId: "q14",
+    problemTitle: "Widest Container",
     language: "JAVA",
     sourceCode: "class Solution { }",
     verdict: "TIME_LIMIT_EXCEEDED",
@@ -163,17 +106,17 @@ export const userStats: UserStats = {
   xp: 620,
   xpToNext: 1000,
   streakDays: 7,
-  // keep in step with `problems` below: 5 of 15 carry solvedByMe
-  solved: 5,
-  totalProblems: 15,
+  // keep in step with solvedIds above: 12 of 75 solved
+  solved: 12,
+  totalProblems: 75,
   accuracy: 61.4,
   reputation: 148,
   rank: 412,
   rankTotal: 5840,
   byDifficulty: {
-    EASY: { solved: 3, total: 6 },
-    MEDIUM: { solved: 2, total: 7 },
-    HARD: { solved: 0, total: 2 },
+    EASY: { solved: 7, total: 26 },
+    MEDIUM: { solved: 5, total: 39 },
+    HARD: { solved: 0, total: 10 },
   },
   weakPatterns: [
     { patternId: "p-two-pointers", name: "Two Pointers", accuracy: 38.5 },
@@ -182,11 +125,11 @@ export const userStats: UserStats = {
 };
 
 export const activity: ActivityEntry[] = [
-  { id: "a1", kind: "SOLVED", label: "Container Yield", detail: "Accepted on attempt 2", at: "2026-09-14T09:12:00Z", xp: 70 },
+  { id: "a1", kind: "SOLVED", label: "Sorted Pair Sum", detail: "Accepted on attempt 2", at: "2026-09-14T09:12:00Z", xp: 70 },
   { id: "a2", kind: "BATTLE_WON", label: "Beat arjun-k", detail: "Two Pointers, 3 problems", at: "2026-09-13T18:30:00Z", xp: 120 },
   { id: "a3", kind: "BADGE", label: "Seven day streak", detail: "Practised every day this week", at: "2026-09-13T06:02:00Z" },
   { id: "a4", kind: "ANSWER_ACCEPTED", label: "Answer accepted", detail: "Why does my two pointer loop skip the last pair?", at: "2026-09-12T20:15:00Z", xp: 25 },
-  { id: "a5", kind: "SOLVED", label: "Prefix Balance", detail: "Accepted on attempt 1", at: "2026-09-12T11:44:00Z", xp: 70 },
+  { id: "a5", kind: "SOLVED", label: "Product of the Others", detail: "Accepted on attempt 1", at: "2026-09-12T11:44:00Z", xp: 70 },
 ];
 
 export const achievements: Achievement[] = [
@@ -213,9 +156,9 @@ export const battles: Battle[] = [
       { id: "u3", name: "Meera", handle: "meera.dev", reputation: 96, ready: false, solvedCount: 0, score: 0 },
     ],
     problems: [
-      { id: "q1", title: "Checkpoint Pair", difficulty: "EASY" },
-      { id: "q3", title: "Priority Filter", difficulty: "MEDIUM" },
-      { id: "q4", title: "Merge Boundary", difficulty: "HARD" },
+      { id: "q11", title: "Clean Palindrome", difficulty: "EASY" },
+      { id: "q14", title: "Widest Container", difficulty: "MEDIUM" },
+      { id: "q15", title: "Trapped Rain", difficulty: "HARD" },
     ],
   },
 ];
@@ -309,7 +252,7 @@ export const threads: Thread[] = [
   },
   {
     id: "t2",
-    title: "Time limit exceeded on Priority Filter but my solution is O(n log n)",
+    title: "Time limit exceeded on Widest Container but my solution is O(n log n)",
     body: "I sort first and then do a single scan, which should be well inside the limit. Is the bottleneck `Scanner` on large inputs?",
     author: { name: "Karthik", handle: "kar.tk", reputation: 44 },
     tags: ["performance", "java", "io"],
@@ -363,24 +306,46 @@ export const threads: Thread[] = [
   },
 ];
 
-export const starterJava = `import java.io.*;
+/** starter code per language; the editor keeps a separate draft for each */
+export const starters: Record<Language, string> = {
+  JAVA: `import java.io.*;
 import java.util.*;
 
 class Solution {
     public static void main(String[] args) throws IOException {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
-        StringTokenizer st = new StringTokenizer(in.readLine());
-        int n = Integer.parseInt(st.nextToken());
-        int target = Integer.parseInt(st.nextToken());
+        PrintWriter out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(System.out)));
 
-        int[] a = new int[n];
-        st = new StringTokenizer(in.readLine());
-        for (int i = 0; i < n; i++) {
-            a[i] = Integer.parseInt(st.nextToken());
-        }
+        // read the input described in the statement, e.g.
+        // StringTokenizer st = new StringTokenizer(in.readLine());
+        // int n = Integer.parseInt(st.nextToken());
 
-        // two pointer scan
-        System.out.println();
+        out.flush();
     }
 }
-`;
+`,
+  PYTHON: `import sys
+
+
+def main():
+    data = sys.stdin.read().split()
+    # read the input described in the statement, e.g.
+    # n = int(data[0])
+
+
+main()
+`,
+  CPP: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    // read the input described in the statement, e.g.
+    // int n; cin >> n;
+
+    return 0;
+}
+`,
+};
