@@ -11,8 +11,8 @@ import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import editorWorker from "monaco-editor/editor/editor.worker?worker";
 
-// Java highlighting comes from the basic-languages tokenizer, which needs no
-// dedicated worker. Only the core editor worker is required.
+// Java, Python and C++ highlighting come from the basic-languages tokenizers,
+// which need no dedicated worker. Only the core editor worker is required.
 self.MonacoEnvironment = {
   getWorker: () => new editorWorker(),
 };

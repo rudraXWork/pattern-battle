@@ -4,10 +4,10 @@ import { ArrowLeftIcon, ArrowSquareOutIcon, CaretRightIcon, LightbulbIcon } from
 import { JudgePanel } from "@/components/domain/JudgePanel";
 import { Button, DifficultyLabel, EmptyState, Segmented, Skeleton, Tabs } from "@/components/ui";
 import { api } from "@/data/api";
-import { starterJava } from "@/data/mock";
+import { starters } from "@/data/mock";
 import { cn } from "@/lib/cn";
 import { thousands } from "@/lib/format";
-import type { Problem, Submission } from "@/data/types";
+import type { Language, Problem, Submission } from "@/data/types";
 
 type Panel = "statement" | "hints" | "submissions";
 
@@ -19,7 +19,8 @@ export function Solve() {
   const { id = "" } = useParams();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [missing, setMissing] = useState(false);
-  const [source, setSource] = useState(starterJava);
+  const [language, setLanguage] = useState<Language>("JAVA");
+  const [drafts, setDrafts] = useState(starters);
   const [panel, setPanel] = useState<Panel>("statement");
   const [revealed, setRevealed] = useState(0);
   const [history, setHistory] = useState<Submission[]>([]);
@@ -187,8 +188,10 @@ export function Solve() {
         >
           <JudgePanel
             problem={problem}
-            source={source}
-            onSourceChange={setSource}
+            language={language}
+            onLanguageChange={setLanguage}
+            source={drafts[language]}
+            onSourceChange={(next) => setDrafts((d) => ({ ...d, [language]: next }))}
             onSubmitted={(s) => setHistory((h) => [s, ...h])}
           />
         </div>

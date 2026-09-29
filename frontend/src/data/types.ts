@@ -8,6 +8,8 @@
 
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 
+export type Language = "JAVA" | "PYTHON" | "CPP";
+
 /**
  * OWN      - an Engineek problem, solved and judged in the app.
  * LEETCODE - a practice link. Metadata only; solving happens on leetcode.com.
@@ -86,7 +88,7 @@ export interface Submission {
   id: string;
   problemId: string;
   problemTitle: string;
-  language: "JAVA";
+  language: Language;
   sourceCode: string;
   verdict: Verdict;
   testsPassed: number;

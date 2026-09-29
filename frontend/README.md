@@ -12,7 +12,7 @@ Ship one complete learner loop end to end, nothing more:
 
 1. **Roadmap page** — browse the pattern list
 2. **Question page** — open a single problem
-3. **Editor** — Monaco, Java only for v1
+3. **Editor** — Monaco, with a Java / Python 3 / C++17 picker (the judge must support the same set)
 4. **Submit** — send code to the backend judge, show the verdict
 5. **Save** — record that the problem was attempted/solved
 
@@ -20,7 +20,6 @@ Wired to the backend's Step 3 APIs (Spring Boot).
 
 ## Explicitly out of scope for milestone 1
 
-- Multi-language support (Java only)
 - Multiplayer / friend battle rooms
 - WebSocket leaderboards
 - Payments, org accounts
@@ -107,7 +106,7 @@ clears it.
 **Monaco is self-hosted**, not CDN-loaded, so the editor works on locked-down
 campus wifi and adds no third-party origin to pages serving problem statements.
 Cost is a ~4.4 MB chunk (1.1 MB gzipped), lazy-loaded only on Solve and battle
-routes. A custom Java-only Monaco build would cut that and is the obvious next
+routes. A custom Monaco build with only these three languages would cut that and is the obvious next
 optimisation.
 
 **Dark only for v1.** Every colour is a CSS variable, so a light theme is a token

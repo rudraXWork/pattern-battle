@@ -4,7 +4,13 @@ import { cn } from "@/lib/cn";
 import { Button, Skeleton, VerdictLabel } from "@/components/ui";
 import { api } from "@/data/api";
 import { useAppState } from "@/data/store";
-import type { Problem, Submission, Verdict } from "@/data/types";
+import type { Language, Problem, Submission, Verdict } from "@/data/types";
+
+const LANGUAGES: Record<Language, { label: string; monaco: string; ext: string }> = {
+  JAVA: { label: "Java", monaco: "java", ext: "java" },
+  PYTHON: { label: "Python 3", monaco: "python", ext: "py" },
+  CPP: { label: "C++17", monaco: "cpp", ext: "cpp" },
+};
 
 const MonacoEditor = lazy(async () => {
   // configures the self-hosted loader before the editor mounts
@@ -44,12 +50,16 @@ const THEME = {
 
 export function JudgePanel({
   problem,
+  language,
+  onLanguageChange,
   source,
   onSourceChange,
   onSubmitted,
   compact = false,
 }: {
   problem: Problem;
+  language: Language;
+  onLanguageChange: (next: Language) => void;
   source: string;
   onSourceChange: (next: string) => void;
   onSubmitted?: (submission: Submission) => void;
@@ -63,7 +73,7 @@ export function JudgePanel({
   async function submit() {
     setRunning(true);
     setResult(null);
-    const submission = await api.submit(problem.id, source, setStage);
+    const submission = await api.submit(problem.id, source, language, setStage);
     setResult(submission);
     setStage(null);
     setRunning(false);
@@ -73,7 +83,22 @@ export function JudgePanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="num flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5 text-xs text-muted">
-        <span>{fileName(problem.title)}</span>
+        <div className="flex items-center gap-3">
+          <select
+            aria-label="Language"
+            value={language}
+            onChange={(e) => onLanguageChange(e.target.value as Language)}
+            disabled={running}
+            className="h-7 rounded-sm border border-control bg-surface px-2 text-[12px] text-text hover:border-control-hi focus:border-accent focus:outline-none"
+          >
+            {(Object.keys(LANGUAGES) as Language[]).map((l) => (
+              <option key={l} value={l}>
+                {LANGUAGES[l].label}
+              </option>
+            ))}
+          </select>
+          <span className="hidden sm:inline">{fileName(problem.title, LANGUAGES[language].ext)}</span>
+        </div>
         <span className="hidden sm:block">
           {problem.timeLimitMs / 1000}s &middot; {problem.memoryLimitMb}MB
         </span>
@@ -83,7 +108,7 @@ export function JudgePanel({
         <Suspense fallback={<EditorFallback />}>
           <MonacoEditor
             height="100%"
-            defaultLanguage="java"
+            language={LANGUAGES[language].monaco}
             value={source}
             onChange={(v) => onSourceChange(v ?? "")}
             beforeMount={(monaco) => monaco.editor.defineTheme("pattern-battle", THEME)}
@@ -108,7 +133,7 @@ export function JudgePanel({
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3">
-        <span className="num text-[11.5px] text-muted">stdin / stdout &middot; Java</span>
+        <span className="num text-[11.5px] text-muted">stdin / stdout &middot; {LANGUAGES[language].label}</span>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" icon={<PlayIcon size={13} />} disabled={running}>
             Run samples
@@ -174,6 +199,6 @@ function EditorFallback() {
   );
 }
 
-function fileName(title: string) {
-  return `${title.replace(/[^A-Za-z0-9]/g, "")}.java`;
+function fileName(title: string, ext: string) {
+  return `${title.replace(/[^A-Za-z0-9]/g, "")}.${ext}`;
 }
