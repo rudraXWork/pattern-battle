@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeftIcon, CaretRightIcon, LightbulbIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowSquareOutIcon, CaretRightIcon, LightbulbIcon } from "@phosphor-icons/react";
 import { JudgePanel } from "@/components/domain/JudgePanel";
-import { Button, DifficultyLabel, Segmented, Skeleton, Tabs } from "@/components/ui";
+import { Button, DifficultyLabel, EmptyState, Segmented, Skeleton, Tabs } from "@/components/ui";
 import { api } from "@/data/api";
 import { starterJava } from "@/data/mock";
 import { cn } from "@/lib/cn";
@@ -18,6 +18,7 @@ type Panel = "statement" | "hints" | "submissions";
 export function Solve() {
   const { id = "" } = useParams();
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [missing, setMissing] = useState(false);
   const [source, setSource] = useState(starterJava);
   const [panel, setPanel] = useState<Panel>("statement");
   const [revealed, setRevealed] = useState(0);
@@ -25,9 +26,34 @@ export function Solve() {
   const [mobilePane, setMobilePane] = useState<"problem" | "code">("problem");
 
   useEffect(() => {
-    void api.getProblem(id).then((p) => setProblem(p ?? null));
+    setMissing(false);
+    void api.getProblem(id).then((p) => {
+      setProblem(p ?? null);
+      setMissing(!p);
+    });
     void api.getSubmissions().then((s) => setHistory(s.filter((x) => x.problemId === id)));
   }, [id]);
+
+  if (missing) {
+    return (
+      <div className="p-8">
+        <EmptyState
+          title="That problem does not exist"
+          body="It may have been retired, or the link is mistyped."
+          action={
+            <Link to="/questions" className="text-[13px] text-accent hover:underline">
+              Back to questions
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (problem?.source === "LEETCODE") {
+    // reached by URL only: the tables open these on leetcode.com directly
+    return <ExternalProblem problem={problem} />;
+  }
 
   if (!problem) {
     return (
@@ -167,6 +193,40 @@ export function Solve() {
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+function ExternalProblem({ problem }: { problem: Problem }) {
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
+      <Link
+        to={`/questions?pattern=${problem.patternId}`}
+        className="flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-text"
+      >
+        <ArrowLeftIcon size={13} />
+        {problem.patternName}
+      </Link>
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="text-[17px] font-semibold text-text-hi">
+          <span className="num mr-2 text-faint">{problem.externalNumber}.</span>
+          {problem.title}
+        </h1>
+        <DifficultyLabel value={problem.difficulty} />
+      </div>
+      <p className="text-[13.5px] leading-relaxed text-text">
+        This is a LeetCode practice pick for {problem.patternName}. The statement and judge live on
+        leetcode.com, so it is solved there and does not count towards progress here yet.
+      </p>
+      <a
+        href={problem.externalUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-9 w-fit items-center gap-2 rounded-sm bg-accent px-4 text-[13px] font-semibold text-accent-ink transition-colors hover:bg-[#7ff3e1]"
+      >
+        Open on LeetCode
+        <ArrowSquareOutIcon size={14} />
+      </a>
     </div>
   );
 }

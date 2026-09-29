@@ -16,7 +16,7 @@ import {
   Toolbar,
 } from "@/components/ui";
 import { api } from "@/data/api";
-import type { Difficulty, Pattern, Problem } from "@/data/types";
+import type { Difficulty, Pattern, Problem, ProblemSource } from "@/data/types";
 
 type StatusFilter = "all" | "todo" | "solved" | "saved";
 type SortKey = "default" | "difficulty" | "solves";
@@ -28,6 +28,7 @@ export function Questions() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
+  const [source, setSource] = useState<ProblemSource | null>(null);
   const [sort, setSort] = useState<SortKey>("default");
 
   const patternId = params.get("pattern");
@@ -48,13 +49,18 @@ export function Questions() {
     let list = problems;
     if (patternId) list = list.filter((p) => p.patternId === patternId);
     if (difficulty) list = list.filter((p) => p.difficulty === difficulty);
+    if (source) list = list.filter((p) => p.source === source);
     if (status === "todo") list = list.filter((p) => !p.solvedByMe);
     if (status === "solved") list = list.filter((p) => p.solvedByMe);
     if (status === "saved") list = list.filter((p) => p.bookmarked);
     if (query.trim()) {
       const q = query.toLowerCase();
       list = list.filter(
-        (p) => p.title.toLowerCase().includes(q) || p.patternName.toLowerCase().includes(q),
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          p.patternName.toLowerCase().includes(q) ||
+          // lets "167" find LeetCode 167
+          String(p.externalNumber ?? "") === q.trim(),
       );
     }
     if (sort === "difficulty") {
@@ -63,10 +69,13 @@ export function Questions() {
     }
     if (sort === "solves") list = [...list].sort((a, b) => b.solves - a.solves);
     return list;
-  }, [problems, patternId, difficulty, status, query, sort]);
+  }, [problems, patternId, difficulty, source, status, query, sort]);
 
-  const dailyTarget = problems?.find((p) => !p.solvedByMe);
-  const solvedCount = problems?.filter((p) => p.solvedByMe).length ?? 0;
+  // progress is only tracked for problems judged here; LeetCode rows are links
+  const ownProblems = problems?.filter((p) => p.source === "OWN") ?? [];
+  const dailyTarget = ownProblems.find((p) => !p.solvedByMe);
+  const solvedCount = ownProblems.filter((p) => p.solvedByMe).length;
+  const leetcodeCount = (problems?.length ?? 0) - ownProblems.length;
   const activePattern = patterns.find((p) => p.id === patternId);
 
   return (
@@ -76,7 +85,7 @@ export function Questions() {
         subtitle={
           activePattern
             ? activePattern.blurb
-            : "Every problem here is written and tested in house. Work them in roadmap order, or pick your own path."
+            : "Pattern Battle problems are written, tested and judged in house. LeetCode picks for each pattern open on leetcode.com for extra practice."
         }
         action={
           activePattern && (
@@ -113,7 +122,12 @@ export function Questions() {
             <p className="text-[13.5px] text-text">Everything in this filter is solved.</p>
           )}
         </div>
-        <StatTile label="Solved" value={<span className="num">{solvedCount}</span>} suffix={`/ ${problems?.length ?? 0}`} />
+        <StatTile
+          label="Solved"
+          value={<span className="num">{solvedCount}</span>}
+          suffix={`/ ${ownProblems.length}`}
+          footer={leetcodeCount ? `plus ${leetcodeCount} LeetCode links` : undefined}
+        />
         <StatTile label="Chain" value="3" suffix="in a row" footer="Two more to unlock a Hard" />
       </div>
 
@@ -144,6 +158,16 @@ export function Questions() {
                   { value: "HARD" as const, label: "Hard" },
                 ]}
                 placeholder="Any difficulty"
+                width={150}
+              />
+              <Select
+                value={source}
+                onChange={setSource}
+                options={[
+                  { value: "OWN" as const, label: "Pattern Battle" },
+                  { value: "LEETCODE" as const, label: "LeetCode" },
+                ]}
+                placeholder="All sources"
                 width={150}
               />
               <Segmented
@@ -188,6 +212,7 @@ export function Questions() {
               showPattern={!patternId}
             />
           )}
+          <div className="py-3"><p className="rounded-sm border border-dashed border-line px-3 py-2 text-[12.5px] text-muted">More questions will be added soon.</p></div>
         </div>
       </Panel>
     </Page>

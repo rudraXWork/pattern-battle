@@ -8,6 +8,12 @@
 
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 
+/**
+ * OWN      - an Engineek problem, solved and judged in the app.
+ * LEETCODE - a practice link. Metadata only; solving happens on leetcode.com.
+ */
+export type ProblemSource = "OWN" | "LEETCODE";
+
 export type Verdict =
   | "ACCEPTED"
   | "WRONG_ANSWER"
@@ -56,6 +62,11 @@ export interface Problem {
   samples: TestCase[];
   hints: string[];
   xp: number;
+  source: ProblemSource;
+  /** link-out problems only: where the problem is actually solved */
+  externalUrl?: string;
+  /** link-out problems only: the platform's own problem number */
+  externalNumber?: number;
 }
 
 export interface TestCase {
