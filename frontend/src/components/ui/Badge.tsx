@@ -31,7 +31,9 @@ const verdictMeta: Record<Verdict, { label: string; className: string }> = {
   WRONG_ANSWER: { label: "Wrong Answer", className: "text-danger" },
   COMPILATION_ERROR: { label: "Compilation Error", className: "text-danger" },
   RUNTIME_ERROR: { label: "Runtime Error", className: "text-danger" },
+  JUDGE_ERROR: { label: "Judge unavailable", className: "text-warn" },
   TIME_LIMIT_EXCEEDED: { label: "Time Limit Exceeded", className: "text-warn" },
+  MEMORY_LIMIT_EXCEEDED: { label: "Memory Limit Exceeded", className: "text-warn" },
   PENDING: { label: "Queued", className: "text-muted" },
   RUNNING: { label: "Running", className: "text-accent" },
 };

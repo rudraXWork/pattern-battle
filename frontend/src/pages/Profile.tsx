@@ -14,7 +14,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { api } from "@/data/api";
-import { store, useAppState } from "@/data/store";
+import { useAppState } from "@/data/store";
 import { cn } from "@/lib/cn";
 import { relativeTime, thousands } from "@/lib/format";
 import type { Achievement, ActivityEntry, Difficulty, UserStats } from "@/data/types";
@@ -202,18 +202,18 @@ function EditProfileModal({ open, onClose }: { open: boolean; onClose: () => voi
     setError("");
   }, [open, profile]);
 
-  function save() {
+  async function save() {
     if (displayName.trim().length < 2) {
       setError("Your display name needs at least two characters.");
       return;
     }
-    store.updateProfile({
+    try { await api.updateProfile({
       displayName: displayName.trim(),
       bio: bio.trim(),
       college: college.trim(),
       githubHandle: githubHandle.trim().replace(/^@/, ""),
     });
-    onClose();
+    onClose(); } catch (err) { setError(err instanceof Error ? err.message : "Could not save profile."); }
   }
 
   return (

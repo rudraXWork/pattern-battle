@@ -49,16 +49,21 @@ export function Login() {
     } catch (err) {
       const message =
         err instanceof AuthError ? err.message : "Could not reach the server. Try again.";
-      const field = err instanceof AuthError ? err.field : undefined;
+      const field = err instanceof AuthError ? (err.field === "displayName" ? "name" : err.field) : undefined;
       setErrors({ [field ?? "email"]: message });
     } finally {
       setSubmitting(false);
     }
   }
 
-  function continueAsGuest() {
-    api.auth.continueAsGuest();
-    navigate(redirectTo, { replace: true });
+  async function continueAsGuest() {
+    setSubmitting(true);
+    try {
+      await api.auth.continueAsGuest();
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setErrors({ email: err instanceof Error ? err.message : "Could not start a guest session." });
+    } finally { setSubmitting(false); }
   }
 
   return (
@@ -89,7 +94,7 @@ export function Login() {
             {[
               "Pattern-wise roadmap with real mastery tracking",
               "Original problems, written and tested in house",
-              "Private battle rooms for up to four people",
+              "Private friend battles planned for the next phase",
             ].map((line) => (
               <p key={line} className="flex items-start gap-2.5 text-[13px] text-muted">
                 <span className="mt-1.5 size-1 shrink-0 rounded-full bg-accent" />
@@ -166,6 +171,8 @@ export function Login() {
               {mode === "login" && (
                 <button
                   type="button"
+                  disabled
+                  title="Password reset is not available yet"
                   className="mt-2 text-xs text-muted transition-colors hover:text-accent"
                 >
                   Forgot your password?
@@ -192,6 +199,7 @@ export function Login() {
           </p>
 
           <button
+            disabled={submitting}
             onClick={continueAsGuest}
             className={cn(
               "mt-8 w-full rounded-sm border border-dashed border-control py-2.5 text-xs text-muted",
@@ -202,8 +210,7 @@ export function Login() {
           </button>
 
           <p className="mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-faint">
-            Preview build. Accounts are not connected to a server yet, so signing up creates a local
-            profile on this device only and no password is stored anywhere.
+            Accounts and progress are saved by the local backend. Guests can run code, but their solves do not earn progress.
           </p>
         </div>
       </div>
@@ -215,6 +222,8 @@ function SocialButton({ icon, label }: { icon: React.ReactNode; label: string })
   return (
     <button
       type="button"
+      disabled
+      title="Social sign-in is not available yet"
       className="flex h-10 flex-1 items-center justify-center gap-2 rounded-sm border border-control bg-panel text-[13px] text-text transition-colors hover:border-control-hi hover:bg-raised"
     >
       {icon}

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { BookmarkSimpleIcon, CheckIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, BookmarkSimpleIcon, CheckIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { thousands } from "@/lib/format";
 import { DifficultyLabel } from "@/components/ui";
@@ -34,6 +34,13 @@ export function ProblemTable({
   const navigate = useNavigate();
   const scrollRef = useRef<HTMLDivElement>(null);
   const shouldVirtualize = virtualize ?? problems.length > 40;
+  const open = (p: Problem) => {
+    if (p.source === "LEETCODE" && p.externalUrl) {
+      window.open(p.externalUrl, "_blank", "noopener,noreferrer");
+    } else {
+      navigate(`/questions/${p.id}`);
+    }
+  };
 
   const virtualizer = useVirtualizer({
     count: problems.length,
@@ -51,7 +58,7 @@ export function ProblemTable({
           problem={p}
           active={p.id === activeId}
           showPattern={showPattern}
-          onOpen={() => navigate(`/questions/${p.id}`)}
+          onOpen={() => open(p)}
           onToggleBookmark={onToggleBookmark}
         />
       ))}
@@ -77,7 +84,7 @@ export function ProblemTable({
                     problem={p}
                     active={p.id === activeId}
                     showPattern={showPattern}
-                    onOpen={() => navigate(`/questions/${p.id}`)}
+                    onOpen={() => open(p)}
                     onToggleBookmark={onToggleBookmark}
                   />
                 </div>
@@ -118,10 +125,12 @@ function Row({
   onOpen: () => void;
   onToggleBookmark?: (id: string) => void;
 }) {
+  const external = problem.source === "LEETCODE";
   return (
     <div
-      role="button"
+      role={external ? "link" : "button"}
       tabIndex={0}
+      title={external ? "Opens on LeetCode in a new tab" : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -138,7 +147,9 @@ function Row({
       style={{ height: ROW_HEIGHT }}
     >
       <span className="grid w-[26px] place-items-start">
-        {problem.solvedByMe ? (
+        {external ? (
+          <ArrowSquareOutIcon size={13} className="text-dim group-hover:text-accent" />
+        ) : problem.solvedByMe ? (
           <CheckIcon size={13} weight="bold" className="text-success" />
         ) : (
           <span className="block size-2.5 rounded-xs border-[1.5px] border-control" />
@@ -151,7 +162,12 @@ function Row({
           active ? "text-text-hi" : problem.solvedByMe ? "text-text" : "text-text",
         )}
       >
+        {external && (
+          <span className="num mr-2 text-[11px] text-faint">{problem.externalNumber}.</span>
+        )}
         {problem.title}
+        {external && <span className="num ml-2 text-[10.5px] text-dim">LeetCode</span>}
+        {problem.source === "DRAFT" && <span className="num ml-2 text-[10.5px] text-dim">Sample only</span>}
         {problem.attempts > 0 && !problem.solvedByMe && (
           <span className="num ml-2 text-[11px] text-faint">
             {problem.attempts} {problem.attempts === 1 ? "try" : "tries"}
@@ -170,11 +186,11 @@ function Row({
       </span>
 
       <span className="num hidden w-[70px] text-right text-[11.5px] text-faint sm:block">
-        {thousands(problem.solves)}
+        {problem.source === "OWN" ? thousands(problem.solves) : "—"}
       </span>
 
       <span className="grid w-[34px] place-items-end">
-        {onToggleBookmark && (
+        {onToggleBookmark && problem.source === "OWN" && (
           <button
             onClick={(e) => {
               e.stopPropagation();

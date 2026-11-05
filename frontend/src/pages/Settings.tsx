@@ -11,7 +11,7 @@ import {
   Segmented,
   SectionTitle,
 } from "@/components/ui";
-import { store, useAppState } from "@/data/store";
+import { useAppState } from "@/data/store";
 import { api } from "@/data/api";
 import { cn } from "@/lib/cn";
 
@@ -24,13 +24,12 @@ export function Settings() {
   const { preferences, profile } = useAppState();
   const navigate = useNavigate();
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
 
   return (
     <Page className="max-w-3xl">
       <PageHeader
         title="Settings"
-        subtitle="Preferences apply immediately and survive a refresh. They are stored in this browser until the accounts backend lands."
+        subtitle="Preferences are saved to your account and loaded from the backend on this device."
       />
 
       <SectionTitle>Editor</SectionTitle>
@@ -41,7 +40,7 @@ export function Settings() {
           control={
             <Segmented
               value={String(preferences.editorFontSize)}
-              onChange={(v) => store.updatePreferences({ editorFontSize: Number(v) })}
+              onChange={(v) => void api.updatePreferences({ editorFontSize: Number(v) })}
               options={[
                 { value: "11.5", label: "Small" },
                 { value: "12.5", label: "Default" },
@@ -53,11 +52,11 @@ export function Settings() {
         />
         <Row
           label="Tab size"
-          help="Spaces inserted per tab in the Java editor."
+          help="Spaces inserted per tab in the code editor."
           control={
             <Segmented
               value={String(preferences.editorTabSize)}
-              onChange={(v) => store.updatePreferences({ editorTabSize: Number(v) })}
+              onChange={(v) => void api.updatePreferences({ editorTabSize: Number(v) })}
               options={[
                 { value: "2", label: "2" },
                 { value: "4", label: "4" },
@@ -72,7 +71,7 @@ export function Settings() {
           control={
             <Toggle
               checked={preferences.editorMinimap}
-              onChange={(v) => store.updatePreferences({ editorMinimap: v })}
+              onChange={(v) => void api.updatePreferences({ editorMinimap: v })}
               label="Minimap"
             />
           }
@@ -87,7 +86,7 @@ export function Settings() {
           control={
             <Toggle
               checked={preferences.notifyBattleInvites}
-              onChange={(v) => store.updatePreferences({ notifyBattleInvites: v })}
+              onChange={(v) => void api.updatePreferences({ notifyBattleInvites: v })}
               label="Battle invites"
             />
           }
@@ -98,19 +97,19 @@ export function Settings() {
           control={
             <Toggle
               checked={preferences.notifyAnswers}
-              onChange={(v) => store.updatePreferences({ notifyAnswers: v })}
+              onChange={(v) => void api.updatePreferences({ notifyAnswers: v })}
               label="Answers"
             />
           }
         />
         <Row
-          label="Event reminders"
-          help="A reminder before an event you registered for starts."
+          label="Event updates"
+          help="Confirmation when you register for an event."
           control={
             <Toggle
               checked={preferences.notifyEvents}
-              onChange={(v) => store.updatePreferences({ notifyEvents: v })}
-              label="Event reminders"
+              onChange={(v) => void api.updatePreferences({ notifyEvents: v })}
+              label="Event updates"
             />
           }
         />
@@ -124,22 +123,9 @@ export function Settings() {
           control={
             <Toggle
               checked={preferences.publicProfile}
-              onChange={(v) => store.updatePreferences({ publicProfile: v })}
+              onChange={(v) => void api.updatePreferences({ publicProfile: v })}
               label="Public profile"
             />
-          }
-        />
-      </Panel>
-
-      <SectionTitle className="mt-8">Local data</SectionTitle>
-      <Panel flush>
-        <Row
-          label="Reset demo data"
-          help="Clears doubts and events you created in this browser and restores the seeded content."
-          control={
-            <Button variant="secondary" size="sm" onClick={() => setResetOpen(true)}>
-              Reset
-            </Button>
           }
         />
       </Panel>
@@ -152,8 +138,7 @@ export function Settings() {
             <Input value={profile.username} readOnly className="num" />
           </Field>
           <p className="text-[12.5px] leading-relaxed text-muted">
-            Changing your email or password needs the accounts backend, which is Step 6 in the plan.
-            Until then this section is read only.
+            Password and email changes will be added separately. Your current session is managed by the backend.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" disabled>
@@ -165,34 +150,6 @@ export function Settings() {
           </div>
         </div>
       </Panel>
-
-      <Modal
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reset local data?"
-        description="Doubts and events you created in this browser are removed."
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setResetOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                store.resetLocalData();
-                setResetOpen(false);
-              }}
-            >
-              Reset data
-            </Button>
-          </>
-        }
-      >
-        <p className="text-[13px] leading-relaxed text-muted">
-          Roadmap progress, problems and stats are seeded content and come back unchanged. Only what
-          you posted locally goes.
-        </p>
-      </Modal>
 
       <Modal
         open={signOutOpen}
@@ -218,8 +175,7 @@ export function Settings() {
         }
       >
         <p className="text-[13px] leading-relaxed text-muted">
-          There is no real session to end yet, so this just returns you to the login screen. What you
-          posted stays in this browser until you reset local data above.
+          Signing out revokes this session. Your submissions, progress, and settings remain saved in your account.
         </p>
       </Modal>
     </Page>

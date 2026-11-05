@@ -7,7 +7,7 @@ Build a pattern-based DSA learning platform where users learn from a structured 
 ## Working Rules
 
 - Build the smallest complete user flow first.
-- Start with Java only.
+- Use Java for learner submissions only. The application backend and judge worker use Node.js/JavaScript.
 - Use stdin/stdout problems only.
 - All public questions, statements, examples, hints, editorials, and test cases must be independently created by Engineek.
 - Do not copy or lightly rewrite existing platform content.
@@ -17,7 +17,7 @@ Build a pattern-based DSA learning platform where users learn from a structured 
 ## Planned Stack
 
 - Frontend: React + TypeScript
-- Backend: Spring Boot / can be other 
+- Backend: Node.js + Express (JavaScript)
 - Database: PostgreSQL
 - Editor: Monaco Editor
 - Judge: isolated asynchronous worker
@@ -67,7 +67,7 @@ main
 |---|---|---|
 | `main` | Release PRs only | Stable, tested releases |
 | `develop` | Team integration | Approved frontend, backend, judge, and content changes |
-| `backend-dev` | Rudra and Roshan | Spring Boot, PostgreSQL, APIs, and judge integration |
+| `backend-dev` | Rudra and Roshan | Node.js/Express, PostgreSQL, APIs, and judge integration |
 | `frontend-dev` | Rudra and Roshan | React UI, roadmap, editor, progress, and rooms |
 | `content-saksham` | Saksham | Original questions, solutions, generators, and tests |
 | `content-ronit` | Ronit | Original questions, solutions, generators, and tests |
@@ -129,7 +129,7 @@ problems/two-pointers/easy/checkpoint-pair/
 └── review.md
 ```
 
-Hidden tests must never be copied into the frontend or returned by public APIs. The backend will later import validated problem packages into the application database and judge storage.
+Hidden tests must never be copied into the frontend or returned by public APIs. The current backend imports packages registered in `problems/catalog.json`; see [adding-questions.md](adding-questions.md) for the implemented file format and limits workflow.
 
 ### Question Pull-Request Checklist
 
@@ -176,7 +176,7 @@ Open Two Pointers
 - The question has an original statement, constraints, samples, hints, and test cases.
 - Java code can be submitted from the browser.
 - User code runs outside the main backend process.
-- The judge returns Accepted, Wrong Answer, Compilation Error, Runtime Error, or Time Limit Exceeded.
+- The judge returns Accepted, Wrong Answer, Compilation Error, Runtime Error, Time Limit Exceeded, or Memory Limit Exceeded.
 - Submission source code and verdict are saved in PostgreSQL.
 - The result is displayed in the frontend.
 - Relevant backend and judge tests pass.
@@ -260,6 +260,7 @@ GET  /api/submissions/{id}
 - Invalid Java receives Compilation Error.
 - Crashing code receives Runtime Error.
 - Infinite or slow code receives Time Limit Exceeded.
+- Memory exhaustion receives Memory Limit Exceeded, and results report measured time and peak memory.
 - User code cannot access the network or application secrets.
 
 ## Step 5 — Minimal Frontend

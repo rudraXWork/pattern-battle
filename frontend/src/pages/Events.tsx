@@ -147,7 +147,7 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
     if (Object.keys(next).length) return;
 
     setSaving(true);
-    await api.createEvent({
+    try { await api.createEvent({
       title: title.trim(),
       kind,
       host: {
@@ -165,9 +165,10 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
         .filter(Boolean)
         .slice(0, 5),
     });
-    setSaving(false);
     reset();
     onClose();
+    } catch (err) { setErrors({ title: err instanceof Error ? err.message : "Could not create event." }); }
+    finally { setSaving(false); }
   }
 
   return (

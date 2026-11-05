@@ -10,7 +10,8 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { relativeTime } from "@/lib/format";
-import { store, useAppState } from "@/data/store";
+import { useAppState } from "@/data/store";
+import { api } from "@/data/api";
 import { EmptyState } from "@/components/ui";
 import type { NotificationKind } from "@/data/types";
 
@@ -70,7 +71,7 @@ export function NotificationBell() {
             </h2>
             {unread > 0 && (
               <button
-                onClick={() => store.markAllNotificationsRead()}
+                onClick={() => void api.markNotificationRead()}
                 className="text-[11.5px] text-muted transition-colors hover:text-accent"
               >
                 Mark all read
@@ -86,7 +87,7 @@ export function NotificationBell() {
                 <button
                   key={n.id}
                   onClick={() => {
-                    store.markNotificationRead(n.id);
+                    void api.markNotificationRead(n.id);
                     if (n.href) {
                       setOpen(false);
                       navigate(n.href);

@@ -1,335 +1,72 @@
 # Pattern Battle
 
-Pattern Battle is a pattern-based DSA learning and coding battle platform built by **Engineek**.
+Engineek's pattern-based DSA learning platform. The local implementation uses React + TypeScript/Vite, a Node.js/Express backend, PostgreSQL, and a separate Node.js judge worker. Learners submit **Java 21, Python 3, or C++17** code through Monaco; the application backend contains no Java or Spring Boot.
 
-The platform is designed to help users learn Data Structures and Algorithms pattern-wise, solve original coding problems in a browser-based editor, track progress, and later compete with friends in private coding rooms.
+## Run locally
 
-## Team Engineek
+Install Node.js 22.12 or newer and Docker Desktop. Start Docker Desktop, then run from this directory:
 
-* Rudra Narayan Jena
-* Roshan M. Nair
-* Ronit Saxena
-* Saksham Kamra
-
-## Product Vision
-
-Pattern Battle combines two connected experiences:
-
-1. **Learn DSA** through a structured, pattern-wise roadmap.
-2. **Battle with friends** using questions from the same roadmap.
-
-The learning system focuses on pattern recognition, guided practice, original problems, progressive hints, solutions, and mastery tracking.
-
-## Current Focus
-
-The project is currently focused on building the smallest complete learning flow first.
-
-```text
-Open Two Pointers
-→ select one original Easy question
-→ read the statement and samples
-→ write code
-→ submit the solution
-→ run it in the sandbox
-→ show the verdict
-→ save the submission and progress
+```sh
+npm ci
+cp .env.example .env
+npm run setup:local
+npm run dev
 ```
 
-The first implementation will support **Java only**, while the platform is intended to support multiple programming languages in the future.
+- Frontend: http://127.0.0.1:5173
+- API: http://127.0.0.1:3001/api/health
+- PostgreSQL: `127.0.0.1:5433`
 
-## Planned Tech Stack
+`setup:local` starts PostgreSQL and builds the sandbox image with Java, Python, and C++. `dev` starts Express, the judge worker, and Vite. Stop those three processes with Ctrl+C. Database data stays in the Docker volume; `docker compose stop db` stops the database without deleting it. The example database credentials are for this loopback-only local setup.
 
-* **Frontend:** React + TypeScript
-* **Backend:** Spring Boot
-* **Database:** PostgreSQL
-* **Editor:** Monaco Editor
-* **Judge:** Isolated asynchronous worker
-* **Local Development:** Docker Compose
-* **Realtime:** WebSocket later for coding battles
+Create an account to save progress, or use **Look around first** to start a guest session. Guests can run code and see their own verdicts; they do not earn solved progress or XP and cannot post community content. No predefined account or real password is committed.
 
-## Repository Structure
+Open **Questions → Relay Pair Budget** for a graded question. **Run samples** executes only the visible examples; **Submit** executes samples and hidden cases. Choose **Draft practice** in the Questions source filter for 75 additional questions that run samples in the same editor but cannot be fully submitted or earn progress yet.
 
-```text
-pattern-battle/
-├── backend/
-├── frontend/
-├── judge/
-├── problems/
-├── docs/
-└── README.md
-```
+## Implemented locally
 
-### `backend/`
+- Registration, login, session restoration, and logout with revocable bearer tokens
+- Fifteen roadmap categories, including Trees, Graphs, and Dynamic Programming; one graded original Two Pointers problem and 75 sample-only drafts run in the local judge
+- 138 external LeetCode practice links from the latest frontend branch; these open on LeetCode and do not count toward Pattern Battle solves or XP
+- Java, Python, and C++ editor with separate local drafts per user, problem, and language
+- Real asynchronous sample runs and full submissions
+- Accepted, Wrong Answer, Compilation Error, Runtime Error, Time Limit Exceeded, Memory Limit Exceeded, and a separate infrastructure-error verdict
+- Measured slowest-test time and peak sandbox memory, saved with each verdict
+- Saved source, verdicts, history, bookmarks, hints, solved progress, and derived statistics
+- Server-backed profile, editor preferences, notifications, doubts/answers/votes/reports, and event creation/registration
 
-Contains the application backend, APIs, PostgreSQL integration, submission handling, and judge integration.
+Battle rooms, live multiplayer, social login, and cloud deployment are later work. Their unfinished controls do not create demo results. Reports are stored for team review; an automated moderation service and timed event reminders are not implemented.
 
-### `frontend/`
-
-Contains the React and TypeScript web application, roadmap interface, problem page, Monaco editor, and verdict UI.
-
-### `judge/`
-
-Contains the isolated code execution and judging infrastructure.
-
-User-submitted code must never run inside the main backend process.
-
-### `problems/`
-
-Contains independently created Engineek coding problems, reference solutions, generators, test cases, hints, and editorials.
-
-### `docs/`
-
-Contains architecture documents, implementation plans, development guidelines, and project decisions.
-
-See:
+## Structure
 
 ```text
-docs/plan.md
+backend/   Express API, authentication, PostgreSQL schema, tests
+frontend/  React/TypeScript UI and HTTP client
+judge/     Node.js queue worker and multi-language container runner
+problems/  Original problem package, reference solution, generator, private tests
+docs/      Product plan, auth contract, local architecture
+scripts/   Local development launcher
 ```
 
-for the detailed implementation plan.
+Root npm workspaces and `package-lock.json` manage all JavaScript dependencies. `problems/catalog.json` lists roadmap categories and graded question packages; `problems/drafts.json` copies the frontend team's placeholder bank for sample-only practice. The API and worker load both at startup. Hidden cases stay in `problems/` and are never served as frontend assets or API responses. Drafts cannot be fully submitted or award solves/XP until their content, hidden tests, and per-language limits are reviewed. Exercism attribution is preserved in `problems/DRAFTS-LICENSE.md`. See [docs/adding-questions.md](docs/adding-questions.md) to promote content into graded packages.
 
-## Original Problem Policy
+## Verification
 
-All public coding problems used by Pattern Battle must be independently created by Engineek.
+With local services prepared:
 
-Existing competitive-programming platforms may be used only to understand algorithmic patterns or concepts.
-
-The following must be original:
-
-* Problem title
-* Problem statement
-* Input/output format
-* Constraints
-* Samples
-* Explanations
-* Hints
-* Editorials
-* Reference solutions
-* Test generators
-* Test cases
-
-Renaming or lightly rewriting an existing problem is not considered original.
-
-## Problem Structure
-
-Problems are stored using a standardized structure:
-
-```text
-problems/
-└── two-pointers/
-    └── easy/
-        └── problem-name/
-            ├── problem.md
-            ├── metadata.yml
-            ├── hints.md
-            ├── editorial.md
-            ├── solutions/
-            │   ├── brute.java
-            │   └── optimal.java
-            ├── generator/
-            ├── tests/
-            │   ├── samples/
-            │   └── hidden/
-            └── review.md
+```sh
+npm run build
+npm run lint
+npm test
+npm run test:integration
 ```
 
-Hidden tests must never be exposed through the frontend or public APIs.
+The sandbox tests execute real Java, Python, and C++ in Docker and cover bad output, compilation failures, crashes, infinite loops, output floods, memory exhaustion, network/filesystem restrictions, and cleanup. Integration tests start a temporary API and worker against the local database, create their own disposable accounts, and remove their own test records afterward.
 
-## Initial API Plan
+The draft problem is tested with an independent brute-force oracle, deterministic cases, duplicates, boundaries, and a case whose answer exceeds 32 bits. It still needs Engineek's content/difficulty review before a public release or battles.
 
-The first backend will expose only the APIs needed for the first learning flow:
+## Team and workflow
 
-```text
-GET  /api/patterns
-GET  /api/patterns/{id}/problems
-GET  /api/problems/{id}
-POST /api/submissions
-GET  /api/submissions/{id}
-```
+Rudra Narayan Jena, Roshan M. Nair, Ronit Saxena, and Saksham Kamra.
 
-Initial data models:
-
-```text
-Pattern
-Problem
-TestCase
-Submission
-```
-
-## Judge Verdicts
-
-The first Java judge must support:
-
-```text
-Accepted
-Wrong Answer
-Compilation Error
-Runtime Error
-Time Limit Exceeded
-```
-
-The judge must enforce strict limits on:
-
-* CPU
-* Memory
-* Execution time
-* Filesystem access
-* Network access
-* Processes
-* Output size
-
-## Development Workflow
-
-The project uses the following long-lived branches:
-
-```text
-main
-└── develop
-    ├── backend-dev
-    ├── frontend-dev
-    ├── content-saksham
-    └── content-ronit
-```
-
-### Branch Purpose
-
-* `main` — stable and tested releases
-* `develop` — team integration branch
-* `backend-dev` — backend, database, APIs, and judge integration
-* `frontend-dev` — frontend development
-* `content-saksham` — problem content development
-* `content-ronit` — problem content development
-
-`main` and `develop` are protected branches.
-
-Changes should reach them through reviewed pull requests.
-
-Typical flow:
-
-```text
-feature branch
-      ↓
-working branch
-      ↓
-   develop
-      ↓
-     main
-```
-
-## Team Responsibilities
-
-### Rudra and Roshan
-
-* Frontend
-* Backend
-* PostgreSQL
-* Judge integration
-* Application integration
-
-### Saksham and Ronit
-
-* Original coding problems
-* Examples
-* Reference solutions
-* Test generators
-* Hidden and visible test cases
-
-### Entire Team
-
-* Question review
-* Testing
-* Difficulty review
-* Release approval
-
-## First Milestone
-
-The first milestone is complete only when a user can:
-
-1. Open the Two Pointers pattern.
-2. Open one original Easy problem.
-3. Read the problem and samples.
-4. Write Java code.
-5. Submit the solution.
-6. Run the submission inside the isolated judge.
-7. Receive a verdict.
-8. Save the submission in PostgreSQL.
-9. See the result in the frontend.
-
-## Planned DSA Roadmap
-
-The platform will eventually cover:
-
-* Arrays
-* Strings
-* Two Pointers
-* Sliding Window
-* HashMap and HashSet
-* Recursion and Backtracking
-* Linked Lists
-* Stacks
-* Queues and Deques
-* Binary Search
-* Sorting, Intervals, and Greedy
-* Trees and BST
-* Heap and Priority Queue
-* Graphs
-* Dynamic Programming
-
-The project will expand pattern-by-pattern only after the initial Two Pointers flow is validated.
-
-## Future Features
-
-After the learning flow is stable, Pattern Battle will expand to include:
-
-* User accounts
-* Progress tracking
-* Pattern mastery
-* Submission history
-* Progressive hints
-* Private coding rooms
-* Up to four participants
-* Ready-up and countdown
-* Live submissions
-* Timers
-* Scoring
-* Leaderboards
-* Post-match review
-
-Larger rooms, organization features, assessments, payments, and other advanced features are outside the first milestone.
-
-## Current Status
-
-* Product vision defined
-* Repository created
-* Branch strategy created
-* `main` and `develop` protected
-* Initial implementation plan defined
-* Project setup in progress
-
-## Contributing
-
-All changes should follow the project's branch and pull-request workflow.
-
-Do not push directly to:
-
-```text
-main
-develop
-```
-
-For detailed development rules and implementation order, see:
-
-```text
-docs/plan.md
-```
-
-## License
-
-No public license has been selected yet.
-
-This repository is currently private.
-
----
-
-Built by **Engineek**.
+The repository is private because it contains reference solutions and hidden tests. All public question content must be independently created by Engineek. Work for this backend milestone stays on `backend-dev`; integration into `develop` or `main` is a separate team decision. See [docs/plan.md](docs/plan.md) and [docs/local-backend.md](docs/local-backend.md).

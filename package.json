@@ -1,0 +1,17 @@
+{
+  "name": "pattern-battle",
+  "private": true,
+  "type": "module",
+  "workspaces": ["frontend", "backend", "judge"],
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env scripts/dev.js",
+    "dev:api": "node --env-file-if-exists=.env --watch backend/src/server.js",
+    "dev:judge": "node --env-file-if-exists=.env judge/src/worker.js",
+    "setup:local": "docker compose up -d --wait db && docker build -t pattern-battle-runner:local judge/sandbox",
+    "build": "npm run build --workspace frontend",
+    "test": "node --env-file-if-exists=.env --test backend/test/*.test.js judge/test/*.test.js",
+    "test:integration": "node --env-file-if-exists=.env --test backend/test/integration/*.test.js",
+    "lint": "npm run lint --workspace frontend"
+  },
+  "engines": { "node": ">=22.12" }
+}

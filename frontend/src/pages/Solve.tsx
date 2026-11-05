@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeftIcon, CaretRightIcon, LightbulbIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowSquareOutIcon, CaretRightIcon, LightbulbIcon } from "@phosphor-icons/react";
 import { JudgePanel } from "@/components/domain/JudgePanel";
-import { Button, DifficultyLabel, Segmented, Skeleton, Tabs } from "@/components/ui";
-import { api } from "@/data/api";
-import { starterJava } from "@/data/mock";
+import { Button, DifficultyLabel, EmptyState, Segmented, Skeleton, Tabs } from "@/components/ui";
+import { api, starters } from "@/data/api";
+import { ApiError } from "@/data/http";
+import { useAppState } from "@/data/store";
 import { cn } from "@/lib/cn";
 import { thousands } from "@/lib/format";
-import type { Problem, Submission } from "@/data/types";
+import type { Language, Problem, Submission } from "@/data/types";
 
 type Panel = "statement" | "hints" | "submissions";
 
@@ -18,16 +19,41 @@ type Panel = "statement" | "hints" | "submissions";
 export function Solve() {
   const { id = "" } = useParams();
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [source, setSource] = useState(starterJava);
+  const [missing, setMissing] = useState(false);
+  const [language, setLanguage] = useState<Language>("JAVA");
+  const [drafts, setDrafts] = useState(starters);
   const [panel, setPanel] = useState<Panel>("statement");
   const [revealed, setRevealed] = useState(0);
   const [history, setHistory] = useState<Submission[]>([]);
   const [mobilePane, setMobilePane] = useState<"problem" | "code">("problem");
+  const [error, setError] = useState("");
+  const { session } = useAppState();
+  const source = drafts[language];
+  const draftKey = `pattern-battle:draft:${session.userId}:${id}:${language}`;
 
   useEffect(() => {
-    void api.getProblem(id).then((p) => setProblem(p ?? null));
-    void api.getSubmissions().then((s) => setHistory(s.filter((x) => x.problemId === id)));
+    const oldJavaKey = `pattern-battle:draft:${session.userId}:${id}`;
+    setDrafts({
+      JAVA: localStorage.getItem(`${oldJavaKey}:JAVA`) ?? localStorage.getItem(oldJavaKey) ?? starters.JAVA,
+      PYTHON: localStorage.getItem(`${oldJavaKey}:PYTHON`) ?? starters.PYTHON,
+      CPP: localStorage.getItem(`${oldJavaKey}:CPP`) ?? starters.CPP,
+    });
+  }, [id, session.userId]);
+
+  useEffect(() => {
+    setProblem(null);
+    setMissing(false);
+    setError("");
+    void Promise.all([api.getProblem(id), api.getSubmissions()]).then(([p,s]) => {
+      setProblem(p);
+      setRevealed(p.hintsRevealed ?? 0);
+      setHistory(s.filter((x) => x.problemId === id));
+    }).catch((err) => err instanceof ApiError && err.status === 404 ? setMissing(true) : setError(err.message));
   }, [id]);
+
+  if (missing) return <div className="p-8"><EmptyState title="That problem does not exist" body="It may have been retired, or the link is mistyped." /></div>;
+  if (error) return <p role="alert" className="p-8 text-danger">{error}</p>;
+  if (problem?.source === "LEETCODE") return <ExternalProblem problem={problem} />;
 
   if (!problem) {
     return (
@@ -52,10 +78,14 @@ export function Solve() {
         <span className="text-dim">/</span>
         <h1 className="text-[15px] font-semibold text-text-hi">{problem.title}</h1>
         <DifficultyLabel value={problem.difficulty} />
-        <span className="num ml-auto hidden text-[11.5px] text-faint sm:block">
-          {thousands(problem.solves)} solves &middot; {problem.acceptance.toFixed(1)}% acceptance
-          &middot; +{problem.xp} XP
-        </span>
+        {problem.source === "DRAFT" ? (
+          <span className="num ml-auto text-[11.5px] text-muted">Draft practice · samples only · no XP</span>
+        ) : (
+          <span className="num ml-auto hidden text-[11.5px] text-faint sm:block">
+            {thousands(problem.solves)} solves &middot; {problem.acceptance.toFixed(1)}% acceptance
+            &middot; +{problem.xp} XP
+          </span>
+        )}
       </div>
 
       {/* below lg the two panes would each be too short to use, so they become a
@@ -96,8 +126,7 @@ export function Solve() {
             {panel === "hints" && (
               <div className="flex flex-col gap-3">
                 <p className="text-[12.5px] leading-relaxed text-muted">
-                  Hints cost a small XP deduction and are recorded against this problem. They are
-                  ordered, so the first one is the smallest nudge.
+                  {problem.source === "DRAFT" ? "Draft hints are free. Reveal them in order, starting with the smallest nudge." : "Hints cost a small XP deduction and are recorded against this problem. They are ordered, so the first one is the smallest nudge."}
                 </p>
                 {problem.hints.map((hint, i) => (
                   <div
@@ -116,9 +145,9 @@ export function Solve() {
                           size="sm"
                           variant="secondary"
                           disabled={i > revealed}
-                          onClick={() => setRevealed(i + 1)}
+                          onClick={() => { void api.revealHint(id, i + 1).then((r) => setRevealed(r.revealed)).catch(api.showError); }}
                         >
-                          Reveal {i === 0 ? "" : `(-${5 * (i + 1)} XP)`}
+                          Reveal {problem.source === "DRAFT" || i === 0 ? "" : `(-${5 * (i + 1)} XP)`}
                         </Button>
                       </div>
                     )}
@@ -132,7 +161,7 @@ export function Solve() {
                 {history.length === 0 && (
                   <p className="text-[13px] text-muted">No submissions on this problem yet.</p>
                 )}
-                {history.map((s) => (
+                  {history.map((s) => (
                   <div key={s.id} className="rule flex items-center gap-3 py-3 last:border-0">
                     <span
                       className={cn(
@@ -143,7 +172,8 @@ export function Solve() {
                       {s.verdict.replace(/_/g, " ").toLowerCase()}
                     </span>
                     <span className="num ml-auto text-[11.5px] text-faint">
-                      {s.testsPassed}/{s.totalTests} &middot; {s.executionTimeMs}ms
+                      {s.language} &middot; {s.testsPassed}/{s.totalTests} &middot; {s.executionTimeMs}ms
+                      {s.memoryKb != null && <> &middot; {(s.memoryKb / 1024).toFixed(1)}MB</>}
                     </span>
                   </div>
                 ))}
@@ -161,12 +191,32 @@ export function Solve() {
         >
           <JudgePanel
             problem={problem}
+            language={language}
+            onLanguageChange={setLanguage}
             source={source}
-            onSourceChange={setSource}
-            onSubmitted={(s) => setHistory((h) => [s, ...h])}
+            onSourceChange={(s) => { setDrafts((d) => ({ ...d, [language]: s })); localStorage.setItem(draftKey, s); }}
+            onSubmitted={(s) => { setHistory((h) => [s, ...h]); void api.getProblem(id).then(setProblem).catch(api.showError); }}
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+function ExternalProblem({ problem }: { problem: Problem }) {
+  return (
+    <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
+      <Link to={`/questions?pattern=${problem.patternId}`} className="flex items-center gap-1.5 text-[12.5px] text-muted hover:text-text">
+        <ArrowLeftIcon size={13} />{problem.patternName}
+      </Link>
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="text-[17px] font-semibold text-text-hi"><span className="num mr-2 text-faint">{problem.externalNumber}.</span>{problem.title}</h1>
+        <DifficultyLabel value={problem.difficulty} />
+      </div>
+      <p className="text-[13.5px] leading-relaxed text-text">This is a LeetCode practice link for {problem.patternName}. The statement and judge are on LeetCode, and solving it does not count toward progress here.</p>
+      <a href={problem.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 w-fit items-center gap-2 rounded-sm bg-accent px-4 text-[13px] font-semibold text-accent-ink">
+        Open on LeetCode <ArrowSquareOutIcon size={14} />
+      </a>
     </div>
   );
 }

@@ -204,7 +204,7 @@ function AskModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     if (Object.keys(next).length) return;
 
     setPosting(true);
-    const thread = await api.createThread({
+    try { const thread = await api.createThread({
       title,
       body,
       tags: tags
@@ -213,10 +213,11 @@ function AskModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         .filter(Boolean)
         .slice(0, 5),
     });
-    setPosting(false);
     reset();
     onClose();
     navigate(`/doubts/${thread.id}`);
+    } catch (err) { setErrors({ title: err instanceof Error ? err.message : "Could not post question." }); }
+    finally { setPosting(false); }
   }
 
   return (
@@ -279,6 +280,7 @@ export function DoubtThread() {
   const { id = "" } = useParams();
   const { threads, profile } = useAppState();
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("Spam or advertising");
   const [reply, setReply] = useState("");
   const [posting, setPosting] = useState(false);
 
@@ -288,9 +290,9 @@ export function DoubtThread() {
   async function postAnswer() {
     if (!thread || reply.trim().length < 20) return;
     setPosting(true);
-    await api.postAnswer(thread.id, reply);
-    setPosting(false);
-    setReply("");
+    try { await api.postAnswer(thread.id, reply); setReply(""); }
+    catch (err) { api.showError(err); }
+    finally { setPosting(false); }
   }
 
   if (!thread) {
@@ -328,7 +330,7 @@ export function DoubtThread() {
       </div>
 
       <Panel className="mt-5 flex gap-4">
-        <VoteColumn votes={thread.votes} />
+        <VoteColumn votes={thread.votes} cast={thread.myVote ?? 0} onVote={(value) => void api.vote("threads", thread.id, value)} />
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] leading-relaxed text-text">{thread.body}</p>
           <div className="mt-4 flex items-center gap-3 border-t border-line pt-3">
@@ -356,7 +358,7 @@ export function DoubtThread() {
             key={a.id}
             className={cn("flex gap-4", a.accepted && "border-success/30")}
           >
-            <VoteColumn votes={a.votes} accepted={a.accepted} />
+            <VoteColumn votes={a.votes} accepted={a.accepted} cast={a.myVote ?? 0} onVote={(value) => void api.vote("answers", a.id, value)} />
             <div className="min-w-0 flex-1">
               {a.accepted && (
                 <p className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold text-success">
@@ -366,7 +368,7 @@ export function DoubtThread() {
               )}
               {!a.accepted && isAuthor && (
                 <button
-                  onClick={() => void api.acceptAnswer(thread.id, a.id)}
+                  onClick={() => { void api.acceptAnswer(thread.id, a.id).catch(api.showError); }}
                   className="mb-2 flex items-center gap-1.5 text-[11.5px] text-muted transition-colors hover:text-success"
                 >
                   <CheckCircleIcon size={13} />
@@ -394,8 +396,7 @@ export function DoubtThread() {
         />
         <div className="mt-3 flex items-center justify-between gap-3">
           <p className="text-[11.5px] text-muted">
-            Answers are checked for tone automatically. A flagged answer is held for review, not
-            deleted.
+            Explain your reasoning clearly and keep replies respectful.
           </p>
           <Button
             size="sm"
@@ -412,13 +413,13 @@ export function DoubtThread() {
         open={reportOpen}
         onClose={() => setReportOpen(false)}
         title="Report this post"
-        description="A human reviewer sees every report. Nothing is removed automatically."
+        description="Reports are saved for the team to review. Posts stay visible."
         footer={
           <>
             <Button variant="ghost" onClick={() => setReportOpen(false)}>
               Cancel
             </Button>
-            <Button variant="danger" onClick={() => setReportOpen(false)}>
+            <Button variant="danger" onClick={() => { void api.report(thread.id, reportReason).then(() => setReportOpen(false)).catch(api.showError); }}>
               Submit report
             </Button>
           </>
@@ -436,7 +437,7 @@ export function DoubtThread() {
               key={reason}
               className="flex cursor-pointer items-center gap-3 rounded-sm border border-line-strong bg-surface px-3 py-2.5 text-[13px] text-text transition-colors hover:border-control-hi"
             >
-              <input type="radio" name="reason" className="accent-[var(--color-accent)]" />
+              <input type="radio" name="reason" checked={reportReason === reason} onChange={() => setReportReason(reason)} className="accent-[var(--color-accent)]" />
               {reason}
             </label>
           ))}
@@ -446,15 +447,8 @@ export function DoubtThread() {
   );
 }
 
-function VoteColumn({ votes, accepted }: { votes: number; accepted?: boolean }) {
-  const [value, setValue] = useState(votes);
-  const [cast, setCast] = useState<1 | -1 | 0>(0);
-
-  function vote(dir: 1 | -1) {
-    const next = cast === dir ? 0 : dir;
-    setValue(votes + next);
-    setCast(next);
-  }
+function VoteColumn({ votes, accepted, cast, onVote }: { votes: number; accepted?: boolean; cast: number; onVote: (value: number) => void }) {
+  function vote(dir: 1 | -1) { onVote(cast === dir ? 0 : dir); }
 
   return (
     <div className="flex w-9 shrink-0 flex-col items-center gap-1">
@@ -468,7 +462,7 @@ function VoteColumn({ votes, accepted }: { votes: number; accepted?: boolean }) 
       >
         <CaretUpIcon size={15} weight="bold" />
       </button>
-      <span className={cn("num text-[13px]", accepted ? "text-success" : "text-text")}>{value}</span>
+      <span className={cn("num text-[13px]", accepted ? "text-success" : "text-text")}>{votes}</span>
       <button
         onClick={() => vote(-1)}
         aria-label="Downvote"

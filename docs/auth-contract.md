@@ -1,12 +1,9 @@
 # Auth contract
 
 What the frontend already calls, so the backend knows exactly what to build.
-Everything on the client side of this is implemented and working against stubs
-in `frontend/src/data/auth.ts` — replacing each stub with the `fetch` written
-beside it is the only frontend change needed once these endpoints exist.
+Implemented by the Express backend and called through `frontend/src/data/auth.ts`. The client no longer uses authentication stubs.
 
-Owner: backend (Rudra). Corresponds to Step 6, "Accounts and Progress", in
-`docs/plan.md`.
+Owner: backend (Rudra). The local implementation includes accounts to persist submission progress.
 
 ## Endpoints
 
@@ -53,8 +50,7 @@ The client calls this on boot to confirm a stored token is still good.
 
 ### POST /auth/logout
 
-Optional. Only needed if tokens are revoked server side; the client clears its
-own token regardless.
+Implemented. Revokes the current bearer token and returns HTTP 204. The client clears its own token afterward.
 
 ## Error shape
 
@@ -88,21 +84,25 @@ should read as one failure so the endpoint cannot be used to enumerate accounts.
   via one helper (`authFetch`), so no call site can forget it.
 - On any `401` the client clears the token and returns the user to `/login`.
 
-If you would rather use an httpOnly session cookie than a bearer token, say so
-before you build it — that is a better choice security-wise, and it changes the
-client (cookie mode needs `credentials: "include"` and a CSRF token instead of
-the `Authorization` header). Either works, but it needs deciding once, not twice.
+The local backend issues random opaque tokens, stores only their SHA-256 hashes,
+and expires sessions after seven days. Passwords use salted scrypt hashes.
+
+### POST /auth/guest
+
+Returns the same token/user shape with `guest: true` and `email: null`.
+Guests can run samples and submissions, but earn no progress and cannot post
+community content. `/auth/me` also returns `guest` so refreshing restores the
+correct session type.
 
 ## Per-user data
 
-Once auth exists, these stop being global and become scoped to the caller:
+These are scoped to the caller:
 
 - `GET /api/problems` — needs `solvedByMe`, `bookmarked`, `attempts` per user
 - `GET /api/patterns` — needs `solved` counts per user
 - Submissions, stats, streak, XP, rank, reputation
 
-Until then the frontend uses seeded numbers for these and takes only the
-identity from the signed-in user.
+Statistics derive from saved submissions and unique solved problems. Battle reputation is zero until scoring is implemented.
 
 ## What the frontend already does
 
@@ -111,5 +111,5 @@ identity from the signed-in user.
 - Stores the token and attaches it to requests
 - Route guard: anonymous visitors are sent to `/login`, then returned to the page
   they originally asked for
-- A guest mode ("look around first") that can browse but is never credited
+- A guest mode ("look around first") that can browse and run code but is never credited
 - Logout clears the token and session and re-guards protected routes

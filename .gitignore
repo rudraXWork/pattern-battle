@@ -22,7 +22,7 @@ pnpm-debug.log*
 .env.*
 !.env.example
 
-# Java / Spring Boot backend
+# Java compilation artifacts from judge development
 target/
 .gradle/
 *.class

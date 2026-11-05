@@ -7,7 +7,6 @@ import { NotificationBell } from "./NotificationBell";
 import { ToastHost } from "./ToastHost";
 import { useAppState } from "@/data/store";
 import { api } from "@/data/api";
-import { userStats } from "@/data/mock";
 
 const primaryNav = [
   { to: "/dashboard", label: "Dashboard" },
@@ -48,7 +47,7 @@ export function AppShell() {
   const [userOpen, setUserOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, session } = useAppState();
+  const { profile, session, stats } = useAppState();
 
   useEffect(() => {
     setMenuOpen(false);
@@ -84,10 +83,10 @@ export function AppShell() {
           <div className="flex items-center gap-2 sm:gap-4">
             <div className="num hidden items-center gap-4 text-xs text-muted sm:flex">
               <span>
-                rank <span className="text-text">#{userStats.rank}</span>
+                rank <span className="text-text">{stats?.rank ? `#${stats.rank}` : "—"}</span>
               </span>
               <span>
-                rep <span className="text-text">{userStats.reputation}</span>
+                rep <span className="text-text">{stats?.reputation ?? 0}</span>
               </span>
             </div>
 

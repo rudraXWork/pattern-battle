@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRightIcon, CheckIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowSquareOutIcon, CheckIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { Page, PageHeader } from "@/components/layout/AppShell";
 import { RoadmapMap } from "@/components/domain/RoadmapMap";
 import { Button, Modal, ProgressLine, Skeleton, DifficultyLabel } from "@/components/ui";
@@ -20,9 +20,13 @@ export function Roadmap() {
 
   useEffect(() => {
     if (!selected) return;
+    setPatternProblems([]);
     void api.getProblemsByPattern(selected.id).then(setPatternProblems);
   }, [selected]);
 
+  const ownProblems = patternProblems.filter((p) => p.source === "OWN");
+  const draftProblems = patternProblems.filter((p) => p.source === "DRAFT");
+  const leetcodeLinks = patternProblems.filter((p) => p.source === "LEETCODE");
   const mastered = patterns.filter((p) => p.status === "MASTERED").length;
   const totalSolved = patterns.reduce((sum, p) => sum + p.solved, 0);
   const totalProblems = patterns.reduce((sum, p) => sum + p.total, 0);
@@ -31,7 +35,7 @@ export function Roadmap() {
     <Page className="flex h-[calc(100dvh-4rem)] flex-col">
       <PageHeader
         title="Your DSA journey"
-        subtitle="Each node is a pattern. Clear one to open what it leads into. Drag to pan, ctrl or cmd and scroll to zoom."
+        subtitle="Explore each pattern, solve reviewed questions, run draft samples, or open external practice links. Drag to pan, ctrl or cmd and scroll to zoom."
         action={
           <div className="flex items-center gap-6">
             <Legend />
@@ -69,10 +73,10 @@ export function Roadmap() {
                 Close
               </Button>
               <Button
-                onClick={() => navigate(`/questions?pattern=${selected.id}`)}
+                onClick={() => navigate(`/questions?pattern=${selected.id}${selected.total ? "" : "&source=DRAFT"}`)}
                 iconRight={<ArrowRightIcon size={14} />}
               >
-                {selected.solved > 0 ? "Continue pattern" : "Start pattern"}
+                {selected.total === 0 ? "Practice drafts" : selected.solved > 0 ? "Continue pattern" : "Start pattern"}
               </Button>
             </>
           )
@@ -91,12 +95,12 @@ export function Roadmap() {
             </div>
 
             <div className="flex flex-col">
-              {patternProblems.length === 0 && (
+              {ownProblems.length === 0 && (
                 <p className="py-3 text-[13px] text-muted">
-                  Problems for this pattern are still in content review.
+                  Graded problems for this pattern are still in content review. You can run draft samples below.
                 </p>
               )}
-              {patternProblems.map((p) => (
+              {ownProblems.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => navigate(`/questions/${p.id}`)}
@@ -113,7 +117,41 @@ export function Roadmap() {
               ))}
             </div>
 
-            {selected.milestone && (
+            {draftProblems.length > 0 && (
+              <div className="flex flex-col">
+                <p className="num mb-1 text-[10px] tracking-[0.06em] text-muted uppercase">Draft practice · samples only</p>
+                {draftProblems.map((p) => (
+                  <button key={p.id} onClick={() => navigate(`/questions/${p.id}`)} className="rule flex items-center gap-3 py-2.5 text-left transition-colors last:border-0 hover:text-accent">
+                    <span className="flex-1 truncate text-[13.5px]">{p.title}</span>
+                    <DifficultyLabel value={p.difficulty} />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {leetcodeLinks.length > 0 && (
+              <div className="flex flex-col">
+                <p className="num mb-1 text-[10px] tracking-[0.06em] text-muted uppercase">
+                  Extra practice on LeetCode
+                </p>
+                {leetcodeLinks.map((p) => (
+                  <a
+                    key={p.id}
+                    href={p.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rule group flex items-center gap-3 py-2.5 text-left transition-colors last:border-0 hover:text-accent"
+                  >
+                    <ArrowSquareOutIcon size={13} className="shrink-0 text-dim group-hover:text-accent" />
+                    <span className="num w-10 shrink-0 text-[11px] text-faint">{p.externalNumber}.</span>
+                    <span className="flex-1 truncate text-[13.5px]">{p.title}</span>
+                    <DifficultyLabel value={p.difficulty} />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {selected.milestone && selected.total > 0 && (
               <p className="border-t border-line pt-3 text-[12.5px] text-muted">
                 Clearing this pattern completes the <span className="text-text">{selected.milestone}</span>{" "}
                 milestone.

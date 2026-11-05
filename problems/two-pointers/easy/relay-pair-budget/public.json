@@ -1,0 +1,21 @@
+{
+  "id": "relay-pair-budget",
+  "slug": "relay-pair-budget",
+  "title": "Relay Pair Budget",
+  "patternId": "p-two-pointers",
+  "patternName": "Two Pointers",
+  "difficulty": "EASY",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "xp": 40,
+  "statementMd": "Engineek is pairing relay stations for a field exercise. Each station has a setup cost. A pair is usable when the sum of its two setup costs is at most the exercise budget. Stations are distinct even when their costs are equal.\n\nCount usable pairs of distinct stations. Count each unordered pair once. The costs are already sorted in nondecreasing order.\n\n### Input\n\nThe first line contains n and budget. The second line contains n sorted integer costs.\n\n### Output\n\nPrint the number of usable pairs as one integer.\n\n### Constraints\n\n- 2 <= n <= 100000\n- 0 <= cost[i] <= 1000000\n- 0 <= budget <= 2000000\n- Costs are sorted in nondecreasing order.\n- The answer may exceed a 32-bit integer.\n\n### Submission\n\nRead stdin and write the answer to stdout. Java 21 (public class Main), Python 3, and C++17 are available.",
+  "samples": [
+    { "input": "5 7\n1 2 3 5 6\n", "expected": "6\n", "explanation": "The six usable pairs have costs (1,2), (1,3), (1,5), (1,6), (2,3), and (2,5)." },
+    { "input": "4 4\n2 2 2 2\n", "expected": "6\n", "explanation": "Every pair fits. Four distinct stations produce six unordered pairs." }
+  ],
+  "hints": [
+    "Start by considering the cheapest and most expensive remaining stations.",
+    "If those two fit, the cheapest station also fits with every remaining station between them.",
+    "Use a long counter. Add right - left when the pair fits, then move left; otherwise move right."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "patterns": [
+    { "id": "p-arrays", "slug": "arrays", "name": "Arrays", "blurb": "Indexing, scanning and in-place work.", "requires": [], "x": 0, "y": 220 },
+    { "id": "p-strings", "slug": "strings", "name": "Strings", "blurb": "Character scans, building and parsing.", "requires": ["p-arrays"], "x": 200, "y": 120, "milestone": "Fundamentals" },
+    { "id": "p-two-pointers", "slug": "two-pointers", "name": "Two Pointers", "blurb": "Converging and trailing index pairs.", "requires": ["p-arrays"], "x": 200, "y": 320 },
+    { "id": "p-sliding-window", "slug": "sliding-window", "name": "Sliding Window", "blurb": "Maintain a running window over a sequence.", "requires": ["p-two-pointers"], "x": 400, "y": 320 },
+    { "id": "p-hashing", "slug": "hashmap-hashset", "name": "HashMap & HashSet", "blurb": "Constant-time lookup to trade space for time.", "requires": ["p-strings"], "x": 400, "y": 120 },
+    { "id": "p-recursion", "slug": "recursion-backtracking", "name": "Recursion & Backtracking", "blurb": "Self-similar problems and search with undo.", "requires": ["p-hashing"], "x": 620, "y": 60, "milestone": "Thinking recursively" },
+    { "id": "p-linked-lists", "slug": "linked-lists", "name": "Linked Lists", "blurb": "Pointer surgery without index access.", "requires": ["p-two-pointers"], "x": 620, "y": 240 },
+    { "id": "p-stacks", "slug": "stacks", "name": "Stacks", "blurb": "Last in, first out, and monotonic tricks.", "requires": ["p-linked-lists"], "x": 620, "y": 400 },
+    { "id": "p-queues", "slug": "queues-deques", "name": "Queues & Deques", "blurb": "Order-preserving buffers and both-end access.", "requires": ["p-stacks"], "x": 820, "y": 400 },
+    { "id": "p-binary-search", "slug": "binary-search", "name": "Binary Search", "blurb": "Halving a sorted or monotonic search space.", "requires": ["p-sliding-window"], "x": 820, "y": 240, "milestone": "Log-time thinking" },
+    { "id": "p-sorting", "slug": "sorting-intervals-greedy", "name": "Sorting, Intervals & Greedy", "blurb": "Order first, then take the locally best step.", "requires": ["p-binary-search"], "x": 1020, "y": 240 },
+    { "id": "p-trees", "slug": "trees-bst", "name": "Trees & BST", "blurb": "Traversals and ordered hierarchies.", "requires": ["p-recursion"], "x": 820, "y": 60 },
+    { "id": "p-heap", "slug": "heap-priority-queue", "name": "Heap & Priority Queue", "blurb": "Always reach the smallest or largest first.", "requires": ["p-trees"], "x": 1020, "y": 60 },
+    { "id": "p-graphs", "slug": "graphs", "name": "Graphs", "blurb": "Nodes, edges, traversal and shortest paths.", "requires": ["p-trees", "p-queues"], "x": 1220, "y": 160, "milestone": "Serious territory" },
+    { "id": "p-dp", "slug": "dynamic-programming", "name": "Dynamic Programming", "blurb": "Overlapping subproblems, remembered.", "requires": ["p-graphs", "p-sorting"], "x": 1420, "y": 240, "milestone": "The final climb" }
+  ],
+  "packages": ["two-pointers/easy/relay-pair-budget"]
+}

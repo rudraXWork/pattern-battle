@@ -11,7 +11,6 @@ import {
 } from "@phosphor-icons/react";
 import { Page, PageHeader } from "@/components/layout/AppShell";
 import {
-  Button,
   ButtonLink,
   DifficultyLabel,
   Panel,
@@ -64,8 +63,9 @@ export function Dashboard() {
     });
   }, []);
 
-  const nextProblem = problems.find((p) => !p.solvedByMe && p.patternId === "p-two-pointers");
-  const recommended = problems.filter((p) => !p.solvedByMe).slice(0, 4);
+  const ownProblems = problems.filter((p) => p.source === "OWN");
+  const nextProblem = ownProblems.find((p) => !p.solvedByMe && p.patternId === "p-two-pointers");
+  const recommended = ownProblems.filter((p) => !p.solvedByMe).slice(0, 4);
   const upcomingEvent = events.find((e) => e.registered);
   const openBattle = battles[0];
 
@@ -73,7 +73,7 @@ export function Dashboard() {
     <Page>
       <PageHeader
         title={stats ? `Welcome back, ${stats.displayName}` : "Welcome back"}
-        subtitle="Two Pointers is in progress. Finishing it unlocks Sliding Window and Linked Lists."
+        subtitle="Practice original problems and track the results of your submitted code."
         action={
           nextProblem && (
             <ButtonLink to={`/questions/${nextProblem.id}`} iconRight={<ArrowRightIcon size={14} />}>
@@ -91,7 +91,6 @@ export function Dashboard() {
               label="Streak"
               value={stats.streakDays}
               suffix="days"
-              footer="Longest so far: 11"
             />
             <StatTile
               label={`Level ${stats.level}`}
@@ -108,7 +107,6 @@ export function Dashboard() {
             <StatTile
               label="Accuracy"
               value={<span className="num">{stats.accuracy.toFixed(1)}%</span>}
-              footer="Accepted on first try: 4"
             />
             <StatTile
               label="Rank"
@@ -144,9 +142,9 @@ export function Dashboard() {
                     Converging and trailing index pairs
                   </p>
                 </div>
-                <span className="num shrink-0 text-[12px] text-faint">2 / 10 solved</span>
+                <span className="num shrink-0 text-[12px] text-faint">{problems.filter((p) => p.patternId === "p-two-pointers" && p.solvedByMe).length} / {problems.filter((p) => p.patternId === "p-two-pointers").length} solved</span>
               </div>
-              <ProgressLine value={0.2} />
+              <ProgressLine value={stats && stats.totalProblems ? stats.solved / stats.totalProblems : 0} />
 
               <div className="grid grid-cols-3 gap-3 border-t border-line pt-4">
                 {stats &&
@@ -195,7 +193,7 @@ export function Dashboard() {
           <Panel flush>
             {recommended.length === 0 ? (
               <div className="p-4">
-                <Skeleton className="h-24" />
+                <p className="text-sm text-muted">You have completed the available problems. More are coming.</p>
               </div>
             ) : (
               <>
@@ -253,9 +251,7 @@ export function Dashboard() {
             </div>
           ) : (
             <div className="p-4">
-              <Button variant="secondary" size="sm" full>
-                Create a room
-              </Button>
+              <p className="text-sm text-muted">Friend battles will follow the local practice milestone.</p>
             </div>
           )}
         </Panel>

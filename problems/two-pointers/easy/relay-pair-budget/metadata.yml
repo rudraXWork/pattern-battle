@@ -1,0 +1,7 @@
+id: relay-pair-budget
+pattern: two-pointers
+difficulty: EASY
+language: JAVA
+timeLimitMs: 2000
+memoryLimitMb: 128
+status: local-draft

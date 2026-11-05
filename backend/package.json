@@ -1,0 +1,11 @@
+{
+  "name": "@pattern-battle/backend",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.0",
+    "pg": "^8.16.3",
+    "zod": "^4.1.12"
+  }
+}

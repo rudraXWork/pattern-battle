@@ -1,177 +1,132 @@
-/**
- * The single seam between the UI and the backend.
- *
- * Right now every function resolves from the mock module after a short delay so
- * loading states are real. When Spring Boot exposes the Step 3 endpoints, each
- * body becomes a fetch against the same shape:
- *
- *   GET  /api/patterns
- *   GET  /api/patterns/{id}/problems
- *   GET  /api/problems/{id}
- *   POST /api/submissions
- *   GET  /api/submissions/{id}
- *
- * No component imports from `mock.ts` directly - that keeps the swap to one file.
- */
-import * as mock from "./mock";
-import { store } from "./store";
-import * as auth from "./auth";
-import type {
-  Achievement,
-  ActivityEntry,
-  Battle,
-  OrgEvent,
-  Pattern,
-  Problem,
-  Submission,
-  Thread,
-  UserStats,
-  Verdict,
-} from "./types";
-
-const LATENCY = 220;
-
-function delay<T>(value: T, ms = LATENCY): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
+import { request, getToken, ApiError } from './http';
+import { store } from './store';
+import * as auth from './auth';
+import { leetcodeProblems } from './leetcode';
+import type { Achievement, ActivityEntry, AppNotification, Battle, Language, OrgEvent, Pattern, Preferences, Problem, Submission, Thread, UserProfile, UserStats, Verdict } from './types';
+const body = (value: unknown) => JSON.stringify(value);
+const pathId = (id: string) => encodeURIComponent(id);
+async function account() {
+  if (!getToken()) return;
+  store.load(await request<{ profile: UserProfile; preferences: Preferences; notifications: AppNotification[] }>('/account'));
 }
+async function refreshCommunity() {
+  const [threads, events] = await Promise.all([request<Thread[]>('/threads'), request<OrgEvent[]>('/events')]);
+  store.load({ threads, events });
+}
+async function signedIn(result: auth.AuthResponse) {
+  store.startSession(result);
+  await Promise.all([account(), refreshCommunity(), api.getStats()]);
+  return result;
+}
+export const starterJava = `import java.io.*;
+import java.util.*;
 
+public class Main {
+    public static void main(String[] args) throws Exception {
+        Scanner sc = new Scanner(new BufferedInputStream(System.in));
+        // Read the input and print your answer.
+    }
+}
+`;
+export const starters: Record<Language, string> = {
+  JAVA: starterJava,
+  PYTHON: `import sys
+
+def main():
+    data = sys.stdin.read().split()
+    # Read the input and print your answer.
+
+if __name__ == "__main__":
+    main()
+`,
+  CPP: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    // Read the input and print your answer.
+    return 0;
+}
+`,
+};
 export const api = {
-  getPatterns: (): Promise<Pattern[]> => delay(mock.patterns),
-
-  getPattern: (id: string): Promise<Pattern | undefined> =>
-    delay(mock.patterns.find((p) => p.id === id)),
-
-  getProblems: (): Promise<Problem[]> => delay(mock.problems),
-
-  getProblemsByPattern: (patternId: string): Promise<Problem[]> =>
-    delay(mock.problems.filter((p) => p.patternId === patternId)),
-
-  getProblem: (id: string): Promise<Problem | undefined> =>
-    delay(mock.problems.find((p) => p.id === id)),
-
-  /**
-   * Auth. Thin pass-through so components never import `auth.ts` directly and
-   * the store is always updated in one place after a successful call.
-   */
+  async bootstrap() {
+    await request('/health');
+    if (getToken()) {
+      try { const user = await auth.me(); store.startSession({ token: getToken()!, user }); }
+      catch (err) { if (!(err instanceof ApiError) || err.status !== 401) throw err; store.endSession(); }
+    }
+    await Promise.all([account(), refreshCommunity(), api.getStats()]);
+  },
+  getPatterns: () => request<Pattern[]>('/patterns'),
+  getPattern: async (id: string) => (await api.getPatterns()).find((p) => p.id === id),
+  async getProblems() {
+    const [own, patterns] = await Promise.all([request<Problem[]>('/problems'), api.getPatterns()]);
+    return [...own, ...leetcodeProblems(patterns)];
+  },
+  async getProblemsByPattern(id: string) {
+    const [own, patterns] = await Promise.all([request<Problem[]>(`/patterns/${pathId(id)}/problems`), api.getPatterns()]);
+    return [...own, ...leetcodeProblems(patterns).filter((p) => p.patternId === id)];
+  },
+  async getProblem(id: string) {
+    if (id.startsWith('lc-')) {
+      const link = leetcodeProblems(await api.getPatterns()).find((p) => p.id === id);
+      if (link) return link;
+    }
+    return request<Problem>(`/problems/${pathId(id)}`);
+  },
+  getSubmissions: () => request<Submission[]>('/submissions'),
+  async getStats() { const stats = await request<UserStats>('/stats'); store.load({ stats }); return stats; },
+  getActivity: () => request<ActivityEntry[]>('/activity'),
+  getAchievements: () => request<Achievement[]>('/achievements'),
+  getBattles: () => request<Battle[]>('/battles'),
+  getBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}`),
+  getEvents: () => request<OrgEvent[]>('/events'),
+  getThreads: () => request<Thread[]>('/threads'),
+  getThread: async (id: string) => (await api.getThreads()).find((t) => t.id === id),
   auth: {
-    register: async (input: auth.RegisterInput) => {
-      const result = await auth.register(input);
-      store.startSession(result);
-      return result;
-    },
-    login: async (input: auth.LoginInput) => {
-      const result = await auth.login(input);
-      store.startSession(result);
-      return result;
-    },
-    continueAsGuest: () => store.startGuestSession(),
-    logout: async () => {
-      await auth.logout();
-      store.endSession();
-    },
+    register: async (input: auth.RegisterInput) => signedIn(await auth.register(input)),
+    login: async (input: auth.LoginInput) => signedIn(await auth.login(input)),
+    continueAsGuest: async () => signedIn(await auth.guest()),
+    async logout() { try { await auth.logout(); } finally { store.endSession(); } },
     me: auth.me,
   },
-
-  /**
-   * Stats are per-user data the backend owns. Until it does, the seeded numbers
-   * stand in, but the identity comes from whoever is actually signed in.
-   */
-  getStats: (): Promise<UserStats> => {
-    const { profile } = store.snapshot();
-    return delay({
-      ...mock.userStats,
-      displayName: profile.displayName,
-      username: profile.username,
-    });
+  async updateProfile(patch: Partial<UserProfile>) { const profile = await request<UserProfile>('/account/profile', { method: 'PATCH', body: body(patch) }); store.load({ profile }); },
+  async updatePreferences(patch: Partial<Preferences>) {
+    try { const preferences = await request<Preferences>('/account/preferences', { method: 'PATCH', body: body(patch) }); store.load({ preferences }); }
+    catch (err) { api.showError(err); }
   },
-
-  getActivity: (): Promise<ActivityEntry[]> => delay(mock.activity),
-
-  getAchievements: (): Promise<Achievement[]> => delay(mock.achievements),
-
-  getSubmissions: (): Promise<Submission[]> => delay(mock.submissions),
-
-  getBattles: (): Promise<Battle[]> => delay(mock.battles),
-
-  getBattle: (id: string): Promise<Battle | undefined> =>
-    delay(mock.battles.find((b) => b.id === id)),
-
-  getEvents: (): Promise<OrgEvent[]> => delay(store.snapshot().events),
-
-  getThreads: (): Promise<Thread[]> => delay(store.snapshot().threads),
-
-  getThread: (id: string): Promise<Thread | undefined> =>
-    delay(store.snapshot().threads.find((t) => t.id === id)),
-
-  /*
-    Writes. Each one is a POST/PATCH when the backend lands; the store update
-    that follows is what makes every open view refresh, so that line stays.
-  */
-
-  createThread: async (input: { title: string; body: string; tags: string[] }) => {
-    await delay(null, 320);
-    return store.addThread(input);
+  async markNotificationRead(id?: string) {
+    try { const notifications = await request<AppNotification[]>('/notifications/read', { method: 'PATCH', body: body({ id }) }); store.load({ notifications }); }
+    catch (err) { api.showError(err); }
   },
-
-  postAnswer: async (threadId: string, body: string) => {
-    await delay(null, 320);
-    store.addAnswer(threadId, body);
+  bookmark: (id: string, bookmarked: boolean) => request(`/problems/${pathId(id)}/bookmark`, { method: 'PUT', body: body({ bookmarked }) }),
+  revealHint: (id: string, revealed: number) => request<{ revealed: number }>(`/problems/${pathId(id)}/hints`, { method: 'POST', body: body({ revealed }) }),
+  async createThread(input: { title: string; body: string; tags: string[] }) { const thread = await request<Thread>('/threads', { method: 'POST', body: body(input) }); await refreshCommunity(); store.pushToast({ title: 'Question posted', tone: 'success' }); return thread; },
+  async postAnswer(id: string, text: string) { await request(`/threads/${pathId(id)}/answers`, { method: 'POST', body: body({ body: text }) }); await refreshCommunity(); },
+  async acceptAnswer(id: string, answerId: string) { await request(`/threads/${pathId(id)}/answers/${pathId(answerId)}/accept`, { method: 'POST' }); await refreshCommunity(); },
+  async vote(kind: 'threads' | 'answers', id: string, value: number) {
+    try { await request(`/${kind}/${pathId(id)}/vote`, { method: 'PUT', body: body({ value }) }); await refreshCommunity(); }
+    catch (err) { api.showError(err); }
   },
-
-  acceptAnswer: async (threadId: string, answerId: string) => {
-    await delay(null, 200);
-    store.acceptAnswer(threadId, answerId);
+  report: (id: string, reason: string) => request(`/threads/${pathId(id)}/reports`, { method: 'POST', body: body({ reason }) }),
+  async createEvent(input: Omit<OrgEvent, 'id' | 'registered' | 'seatsTaken'>) { const event = await request<OrgEvent>('/events', { method: 'POST', body: body(input) }); await refreshCommunity(); return event; },
+  async setEventRegistration(id: string) {
+    try { const event = store.snapshot().events.find((e) => e.id === id); await request(`/events/${pathId(id)}/registration`, { method: 'PUT', body: body({ registered: !event?.registered }) }); await Promise.all([refreshCommunity(),account()]); }
+    catch (err) { api.showError(err); }
   },
-
-  createEvent: async (input: Omit<OrgEvent, "id" | "registered" | "seatsTaken">) => {
-    await delay(null, 360);
-    return store.addEvent(input);
-  },
-
-  setEventRegistration: async (eventId: string) => {
-    await delay(null, 180);
-    store.toggleEventRegistration(eventId);
-  },
-
-  /**
-   * POST /api/submissions then poll GET /api/submissions/{id}.
-   * The judge is asynchronous by design, so the UI must handle PENDING/RUNNING.
-   */
-  submit: async (
-    problemId: string,
-    sourceCode: string,
-    onStage?: (verdict: Verdict) => void,
-  ): Promise<Submission> => {
-    const problem = mock.problems.find((p) => p.id === problemId);
-    onStage?.("PENDING");
-    await delay(null, 400);
-    onStage?.("RUNNING");
-    await delay(null, 900);
-
-    const totalTests = 12;
-    // deterministic-ish outcome so the demo is stable: empty body fails
-    const looksEmpty = !/\S/.test(sourceCode.replace(/\/\/.*$/gm, "").replace(/[{}();\s]|import|class|public|static|void|main|String|args/g, ""));
-    const verdict: Verdict = looksEmpty ? "WRONG_ANSWER" : "ACCEPTED";
-    const testsPassed = verdict === "ACCEPTED" ? totalTests : 9;
-
-    return {
-      id: `s${Date.now()}`,
-      problemId,
-      problemTitle: problem?.title ?? "Unknown",
-      language: "JAVA",
-      sourceCode,
-      verdict,
-      testsPassed,
-      totalTests,
-      executionTimeMs: verdict === "ACCEPTED" ? 84 : 61,
-      memoryKb: 41200,
-      createdAt: new Date().toISOString(),
-      results: Array.from({ length: totalTests }, (_, i) => ({
-        index: i + 1,
-        passed: i < testsPassed,
-        timeMs: 40 + ((i * 7) % 45),
-        hidden: i >= 2,
-      })),
-    };
+  showError(err: unknown) { store.pushToast({ title: err instanceof Error ? err.message : 'The request failed.', tone: 'default' }); },
+  async submit(problemId: string, sourceCode: string, language: Language, onStage?: (verdict: Verdict) => void, mode: 'SAMPLES' | 'SUBMIT' = 'SUBMIT'): Promise<Submission> {
+    let job = await request<Submission>('/submissions', { method: 'POST', body: body({ problemId, sourceCode, language, mode }) });
+    const deadline = Date.now() + 180000;
+    while (job.verdict === 'PENDING' || job.verdict === 'RUNNING') {
+      onStage?.(job.verdict);
+      if (Date.now() > deadline) throw new Error('The judge is taking longer than expected. Check submission history for the result.');
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      job = await request<Submission>(`/submissions/${job.id}`);
+    }
+    await Promise.all([account(), api.getStats()]);
+    return job;
   },
 };

@@ -2,11 +2,12 @@
  * Domain types.
  *
  * These mirror the Step 3 models in docs/plan.md (Pattern, Problem, TestCase,
- * Submission) plus the Phase 1B / roadmap concepts the UI needs. When the Spring
- * Boot backend lands, only `api.ts` changes: these shapes are the contract.
+ * Submission) plus the Phase 1B / roadmap concepts the UI needs. The Express backend returns these shapes through `api.ts`.
  */
 
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
+export type Language = "JAVA" | "PYTHON" | "CPP";
+export type ProblemSource = "OWN" | "DRAFT" | "LEETCODE";
 
 export type Verdict =
   | "ACCEPTED"
@@ -14,6 +15,8 @@ export type Verdict =
   | "COMPILATION_ERROR"
   | "RUNTIME_ERROR"
   | "TIME_LIMIT_EXCEEDED"
+  | "MEMORY_LIMIT_EXCEEDED"
+  | "JUDGE_ERROR"
   | "PENDING"
   | "RUNNING";
 
@@ -55,7 +58,11 @@ export interface Problem {
   statementMd: string;
   samples: TestCase[];
   hints: string[];
+  hintsRevealed?: number;
   xp: number;
+  source: ProblemSource;
+  externalUrl?: string;
+  externalNumber?: number;
 }
 
 export interface TestCase {
@@ -68,6 +75,7 @@ export interface TestResult {
   index: number;
   passed: boolean;
   timeMs: number;
+  memoryKb?: number | null;
   hidden: boolean;
 }
 
@@ -75,16 +83,18 @@ export interface Submission {
   id: string;
   problemId: string;
   problemTitle: string;
-  language: "JAVA";
+  language: Language;
   sourceCode: string;
   verdict: Verdict;
   testsPassed: number;
   totalTests: number;
   executionTimeMs: number;
-  memoryKb: number;
+  memoryKb: number | null;
   createdAt: string;
   results?: TestResult[];
   compileError?: string;
+  runtimeError?: string;
+  mode?: "SAMPLES" | "SUBMIT";
 }
 
 export interface UserStats {
@@ -235,6 +245,7 @@ export interface Answer {
   author: { name: string; handle: string; reputation: number };
   body: string;
   votes: number;
+  myVote?: number;
   accepted: boolean;
   at: string;
   flagged?: boolean;
@@ -247,6 +258,7 @@ export interface Thread {
   author: { name: string; handle: string; reputation: number };
   tags: string[];
   votes: number;
+  myVote?: number;
   views: number;
   state: ThreadState;
   at: string;
