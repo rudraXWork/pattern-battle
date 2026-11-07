@@ -148,7 +148,7 @@ function Reveal({ eventId, title, host, alreadyPublished, onPublished }: { event
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-bg px-10 py-8 text-text">
-      <header className="mb-6 text-center">
+      <header className="relative z-10 mb-6 text-center">
         <p className="text-lg text-muted">{host}</p>
         <h1 className="text-4xl font-bold tracking-[-0.02em] text-text-hi">{title} · Final results</h1>
       </header>
@@ -165,9 +165,10 @@ function Reveal({ eventId, title, host, alreadyPublished, onPublished }: { event
         <Podium groups={groups} revealedFrom={podium} reduce={!!reduce} />
       )}
 
-      {podium === 1 && !alreadyPublished && !reduce && <Confetti />}
+      {podiumStage && podium === 1 && !alreadyPublished && !reduce && <><WinnerGlow /><Confetti key="first" big /></>}
+      {podiumStage && (podium === 2 || podium === 3) && !alreadyPublished && !reduce && <Confetti key={`place-${podium}`} big={false} />}
 
-      <footer className="mt-6 flex items-center justify-between text-sm text-muted">
+      <footer className="relative z-30 mt-6 flex items-center justify-between text-sm text-muted">
         <Link to={`/events/${eventId}/manage`} className="hover:text-text">← Organizer console</Link>
         <span>{error ? <span className="text-danger">{error}</span> : published ? "Results published to everyone" : finished ? "" : "Space or → for the next reveal"}</span>
         {!finished && <button onClick={next} disabled={restRunning} className="flex items-center gap-1 rounded-sm border border-line-strong px-3 py-1.5 text-text hover:bg-panel disabled:opacity-40">Next <CaretRightIcon size={14} /></button>}
@@ -201,7 +202,7 @@ const PLACES = [
 
 function Podium({ groups, revealedFrom, reduce }: { groups: StandingRow[][]; revealedFrom: number; reduce: boolean }) {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 items-end justify-center gap-6 pb-4">
+    <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 items-end justify-center gap-6 pb-4">
       {PLACES.map((place) => {
         const people = groups[place.rank - 1];
         const shown = revealedFrom <= place.rank && people.length > 0;
@@ -217,7 +218,16 @@ function Podium({ groups, revealedFrom, reduce }: { groups: StandingRow[][]; rev
                     transition={{ delay: reduce ? 0 : 0.55 + i * 0.15, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
                     className="mb-2"
                   >
-                    {place.rank === 1 && <TrophyIcon size={56} weight="fill" className="mx-auto mb-2 text-[#e3b341]" />}
+                    {place.rank === 1 && (
+                      <motion.span
+                        className="mb-2 block"
+                        initial={reduce ? false : { scale: 0, rotate: -25 }}
+                        animate={{ scale: [0, 1.35, 1], rotate: [-25, 10, 0] }}
+                        transition={{ delay: reduce ? 0 : 0.45, duration: 0.7, ease: "easeOut" }}
+                      >
+                        <TrophyIcon size={72} weight="fill" className="mx-auto text-[#e3b341] drop-shadow-[0_0_24px_rgba(227,179,65,0.55)]" />
+                      </motion.span>
+                    )}
                     <p className={cn("font-bold text-text-hi", place.rank === 1 ? "text-5xl" : "text-3xl")}>{r.name}</p>
                     <p className="mt-1 text-lg text-muted">{r.college || `@${r.handle}`}</p>
                     <p className="num mt-1 text-xl text-text">{r.score} pts{r.lastSolveSec !== null ? ` · ${clockTime(r.lastSolveSec)}` : ""}</p>
@@ -242,31 +252,68 @@ function Podium({ groups, revealedFrom, reduce }: { groups: StandingRow[][]; rev
   );
 }
 
-const CONFETTI_COLORS = ["var(--color-accent)", "#e3b341", "var(--color-success)", "#f2f5f8", "#c0c8d2"];
+const CONFETTI_COLORS = ["var(--color-accent)", "#e3b341", "#f5d06f", "var(--color-success)", "#f2f5f8", "#c0c8d2", "#e06c75"];
 
-function Confetti() {
-  const pieces = useMemo(() => Array.from({ length: 90 }, (_, i) => ({
-    id: i,
-    x: (Math.random() - 0.5) * 1400,
-    drift: (Math.random() - 0.5) * 300,
-    delay: 0.6 + Math.random() * 0.6,
-    duration: 2.6 + Math.random() * 1.6,
-    rotate: Math.random() * 720 - 360,
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-    w: 6 + Math.random() * 6,
-  })), []);
+type Piece = { id: string; x0: number; y0: number; x: number; y: number; delay: number; duration: number; rotate: number; color: string; w: number; round: boolean };
+
+function burst(wave: number, count: number, from: "left" | "right" | "top", startDelay: number): Piece[] {
+  const vw = typeof window === "undefined" ? 1920 : window.innerWidth;
+  const vh = typeof window === "undefined" ? 1080 : window.innerHeight;
+  return Array.from({ length: count }, (_, i) => {
+    const side = from === "left" ? -1 : 1;
+    const cannon = from !== "top";
+    return {
+      id: `${wave}-${from}-${i}`,
+      // Cannons fire from the bottom corners up and inwards; the rain falls across the whole width.
+      x0: cannon ? side * (vw / 2 - 20) : (Math.random() - 0.5) * vw,
+      y0: cannon ? vh - 40 : -30,
+      x: cannon ? side * (vw / 2 - 20) - side * (vw * (0.15 + Math.random() * 0.55)) : (Math.random() - 0.5) * vw * 1.1,
+      y: cannon ? vh * (0.05 + Math.random() * 0.45) : vh + 40,
+      delay: startDelay + Math.random() * (cannon ? 0.25 : 1.2),
+      duration: cannon ? 1.1 + Math.random() * 0.8 : 3 + Math.random() * 2.2,
+      rotate: (Math.random() - 0.5) * 1440,
+      color: CONFETTI_COLORS[(i + wave) % CONFETTI_COLORS.length],
+      w: 7 + Math.random() * 9,
+      round: Math.random() < 0.2,
+    };
+  });
+}
+
+/** Loud for the winner: corner cannons and a full-width rain, in three waves. Smaller pop for 2nd and 3rd. */
+function Confetti({ big }: { big: boolean }) {
+  const pieces = useMemo(() => big
+    ? [0, 1, 2].flatMap((wave) => [
+        ...burst(wave, 70, "left", 0.5 + wave * 1.6),
+        ...burst(wave, 70, "right", 0.5 + wave * 1.6),
+        ...burst(wave, 110, "top", 0.9 + wave * 1.6),
+      ])
+    : [...burst(0, 35, "left", 0.5), ...burst(0, 35, "right", 0.5)], [big]);
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+    <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden" aria-hidden>
       {pieces.map((p) => (
         <motion.span
           key={p.id}
-          className="absolute left-1/2 top-0 block rounded-[1px]"
-          style={{ width: p.w, height: p.w * 0.45, background: p.color }}
-          initial={{ x: p.x * 0.2, y: -40, rotate: 0, opacity: 1 }}
-          animate={{ x: p.x + p.drift, y: "105vh", rotate: p.rotate, opacity: [1, 1, 0.8] }}
-          transition={{ delay: p.delay, duration: p.duration, ease: "easeIn" }}
+          className="absolute left-1/2 top-0 block"
+          style={{ width: p.w, height: p.round ? p.w : p.w * 0.45, background: p.color, borderRadius: p.round ? "999px" : "1px" }}
+          initial={{ x: p.x0, y: p.y0, rotate: 0, opacity: 0 }}
+          animate={{ x: p.x, y: p.y, rotate: p.rotate, opacity: [0, 1, 1, 0] }}
+          transition={{ delay: p.delay, duration: p.duration, ease: p.y0 < 0 ? "easeIn" : [0.15, 0.85, 0.35, 1], opacity: { delay: p.delay, duration: p.duration, times: [0, 0.05, 0.8, 1] } }}
         />
       ))}
     </div>
+  );
+}
+
+/** A warm glow behind the champion that breathes for a few seconds. */
+function WinnerGlow() {
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-[38%] -z-0 size-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+      style={{ background: "radial-gradient(circle, rgba(227,179,65,0.28) 0%, rgba(227,179,65,0.08) 40%, transparent 70%)" }}
+      initial={{ opacity: 0, scale: 0.6 }}
+      animate={{ opacity: [0, 1, 0.7, 1, 0.75], scale: [0.6, 1.05, 1, 1.04, 1] }}
+      transition={{ delay: 0.4, duration: 4, ease: "easeOut" }}
+    />
   );
 }

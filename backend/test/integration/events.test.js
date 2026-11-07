@@ -147,8 +147,11 @@ test('organizer-run contest: approval, clock control, freeze, disqualification, 
   // Export.
   const csv = await call(`/events/${id}/export`, org);
   const lines = csv.trim().split('\r\n');
-  assert.match(lines[0], /^Rank,Name,Username,College,Status,Score,Solved,Last solve,Q1 Relay Pair Budget \(100\) solved at,Q1 attempts,Note$/);
-  assert.match(lines[1], new RegExp(`^1,Contestant 1,${p1.user.username},,APPROVED,100,1,5:0\\d,5:0\\d,2,$`));
+  assert.match(lines[0], /^Rank,Name,Username,Email,College,Status,Score,Solved,Last solve,Q1 Relay Pair Budget \(100\) solved at,Q1 attempts,Note$/);
+  assert.match(lines[1], new RegExp(`^1,Contestant 1,${p1.user.username},${p1.user.email ?? '[^,]+@example\\.test'},,APPROVED,100,1,5:0\\d,5:0\\d,2,$`));
+  const roster = await call(`/events/${id}/participants`, org);
+  assert.ok(roster.every((p) => p.email.endsWith('@example.test')), 'organizer sees emails');
+  assert.ok(orgBoard.rows.every((r) => !('email' in r)), 'standings never carry emails');
   assert.match(lines[3], /^DQ,Contestant 3,.*DISQUALIFIED.*Shared code with another team$/);
   await call(`/events/${id}/export`, p1, 'GET', undefined, 403);
 

@@ -68,13 +68,13 @@ async function view(db, e, user) {
 
 async function board(db, e, { full }) {
   const problems = await problemsOf(db, e.id);
-  const { rows: people } = await db.query(`SELECT u.id,u.display_name,u.username,u.profile->>'college' AS college,r.status,r.status_reason,r.created_at
+  const { rows: people } = await db.query(`SELECT u.id,u.display_name,u.username,u.email,u.profile->>'college' AS college,r.status,r.status_reason,r.created_at
     FROM registrations r JOIN users u ON u.id=r.user_id WHERE r.event_id=$1 AND r.status IN ('APPROVED','DISQUALIFIED') ORDER BY r.created_at,u.id`, [e.id]);
   const { rows: subs } = await db.query(`SELECT user_id,problem_id,verdict,event_sec FROM submissions
     WHERE event_id=$1 AND mode='SUBMIT'`, [e.id]);
   const cutoffSec = !full && e.clock.frozen ? e.clock.freezeStartSec : null;
   const rows = standings(problems, people.map((p) => ({ id: p.id, name: p.display_name, handle: p.username, college: p.college || '',
-    status: p.status, reason: full ? p.status_reason : undefined })), subs, { cutoffSec });
+    status: p.status, reason: full ? p.status_reason : undefined, email: full ? p.email : undefined })), subs, { cutoffSec });
   return { problems, rows, frozen: cutoffSec !== null };
 }
 
@@ -172,7 +172,7 @@ eventRoutes.get('/:id/standings', async (req, res) => {
   const final = e.clock.state === 'PUBLISHED' || (full && e.clock.state === 'CONFIRMED');
   res.json({
     problems: problems.map((p) => ({ id: p.id, title: p.title, points: p.points })),
-    rows: rows.map((r) => ({ ...r, isYou: r.id === req.user?.id })),
+    rows: rows.map(({ email: _email, ...r }) => ({ ...r, isYou: r.id === req.user?.id })),
     frozen, final,
     winners: final ? rows.filter((r) => r.rank !== null && r.rank <= 3 && r.score > 0).map((r) => r.id) : [],
   });
@@ -218,11 +218,12 @@ eventRoutes.put('/:id/config', requireUser, async (req, res) => {
 eventRoutes.get('/:id/participants', requireUser, async (req, res) => {
   const e = await load({ query }, req.params.id);
   requireOrganizer(e, req.user);
-  const { rows: people } = await query(`SELECT u.id,u.display_name,u.username,u.profile->>'college' AS college,r.status,r.status_reason,r.created_at
+  const { rows: people } = await query(`SELECT u.id,u.display_name,u.username,u.email,u.profile->>'college' AS college,r.status,r.status_reason,r.created_at
     FROM registrations r JOIN users u ON u.id=r.user_id WHERE r.event_id=$1 ORDER BY r.created_at,u.id`, [e.id]);
   const { rows } = await board({ query }, e, { full: true });
   const record = new Map(rows.map((r) => [r.id, r]));
-  res.json(people.map((p) => ({ id: p.id, name: p.display_name, handle: p.username, college: p.college || '', status: p.status,
+  // Participants are told at registration that the organizer receives their email.
+  res.json(people.map((p) => ({ id: p.id, name: p.display_name, handle: p.username, email: p.email, college: p.college || '', status: p.status,
     reason: p.status_reason, registeredAt: p.created_at.toISOString(),
     rank: record.get(p.id)?.rank ?? null, score: record.get(p.id)?.score ?? 0, solved: record.get(p.id)?.solved ?? 0,
     lastSolveSec: record.get(p.id)?.lastSolveSec ?? null, cells: record.get(p.id)?.cells ?? [] })));
@@ -321,9 +322,9 @@ eventRoutes.get('/:id/export', requireUser, async (req, res) => {
   const e = await load({ query }, req.params.id);
   requireOrganizer(e, req.user);
   const { problems, rows } = await board({ query }, e, { full: true });
-  const header = ['Rank', 'Name', 'Username', 'College', 'Status', 'Score', 'Solved', 'Last solve',
+  const header = ['Rank', 'Name', 'Username', 'Email', 'College', 'Status', 'Score', 'Solved', 'Last solve',
     ...problems.flatMap((p, i) => [`Q${i + 1} ${p.title} (${p.points}) solved at`, `Q${i + 1} attempts`]), 'Note'];
-  const lines = rows.map((r) => [r.rank ?? 'DQ', r.name, r.handle, r.college, r.status, r.score, r.solved,
+  const lines = rows.map((r) => [r.rank ?? 'DQ', r.name, r.handle, r.email, r.college, r.status, r.score, r.solved,
     r.lastSolveSec === null ? '' : formatSec(r.lastSolveSec),
     ...r.cells.flatMap((c) => [c.solvedSec === null ? '' : formatSec(c.solvedSec), c.attempts]), r.reason ?? '']);
   const slug = String(e.data.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'event';

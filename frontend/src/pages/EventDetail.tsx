@@ -111,6 +111,9 @@ export function EventDetail() {
           </div>
         </div>
         {event.registrationStatus && !event.isOrganizer && <p className="mt-3 text-[13px] text-text">{statusLine[event.registrationStatus]}</p>}
+        {contest && !event.isOrganizer && !event.registered && state === "SCHEDULED" && event.registrationStatus !== "REMOVED" && (
+          <p className="mt-3 text-[12px] text-muted">By registering you share your name, username, college and email with {event.host.name}, the organizer, for running the event and contacting winners.</p>
+        )}
         {event.isOrganizer && contest && state === "SCHEDULED" && <p className="mt-3 text-[13px] text-text">You are organizing this contest. Approve participants and start it from Manage event.</p>}
         {state === "PAUSED" && <p className="mt-3 flex items-center gap-2 text-[13px] text-warn"><PauseIcon size={14} />The organizer paused the contest. The clock is stopped and submissions reopen when it resumes.</p>}
         <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-muted">{event.summary}</p>

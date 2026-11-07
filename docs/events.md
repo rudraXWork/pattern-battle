@@ -32,7 +32,7 @@ With a freeze of N minutes, submissions in the last N minutes of contest time sh
 
 ## Export
 
-**Export CSV** in the organizer console downloads rank, name, username, college, status, score, solve time and attempts for every question, and any disqualification reason. Email addresses are not exported.
+**Export CSV** in the organizer console downloads rank, name, username, email, college, status, score, solve time and attempts for every question, and any disqualification reason. Participants see a notice before registering for a contest that their name, username, college and email go to the organizer. Emails never appear on public standings.
 
 ## API
 
@@ -54,6 +54,6 @@ With a freeze of N minutes, submissions in the last N minutes of contest time sh
 
 ## Known limits
 
-- Only one graded question exists today, so real contests need more content first.
+- Five graded questions exist. Four (Trail Battery, Steady Pace, Signal Towers, Relay Legs) are Claude-written drafts that still need review by the content team before a public event.
 - No separate organization accounts: the member who creates the event is its organizer, and there is no co-organizer role yet.
 - Hosting the projector and a public event still needs the separate judge machine described in `local-backend.md`.

@@ -275,6 +275,7 @@ export interface EventParticipant {
   id: string;
   name: string;
   handle: string;
+  email: string;
   college: string;
   status: RegistrationStatus;
   reason: string | null;

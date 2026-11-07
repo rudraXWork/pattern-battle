@@ -166,7 +166,7 @@ function ParticipantRow({ p, eventId, problems, expanded, onToggle, children }: 
   return (
     <>
       <tr className="border-t border-line">
-        <td className="p-3"><button onClick={onToggle} className="text-left hover:text-accent" aria-expanded={expanded}><span className="font-medium">{p.name}</span><span className="block text-[11px] text-muted">@{p.handle}{p.college ? ` · ${p.college}` : ""}</span></button></td>
+        <td className="p-3"><button onClick={onToggle} className="text-left hover:text-accent" aria-expanded={expanded}><span className="font-medium">{p.name}</span><span className="block text-[11px] text-muted">@{p.handle}{p.college ? ` · ${p.college}` : ""}</span></button><a href={`mailto:${p.email}`} className="block text-[11px] text-muted hover:text-accent">{p.email}</a></td>
         <td className={cn("p-3 text-xs font-medium", statusTone[p.status])}>{p.status.toLowerCase()}{p.reason ? <span className="block font-normal text-muted">{p.reason}</span> : null}</td>
         <td className="num p-3 text-right">{p.status === "DISQUALIFIED" ? "DQ" : p.rank ?? "—"}</td>
         <td className="num p-3 text-right">{p.score}</td>

@@ -347,6 +347,8 @@ function EventAction({ event, onToggle, size, full }: { event: OrgEvent; onToggl
     const label = event.contestState === "PUBLISHED" ? "Results" : event.registrationStatus === "APPROVED" && (event.contestState === "LIVE" || event.contestState === "PAUSED") ? "Enter contest" : "Leaderboard";
     return <Button size={size} full={full} variant={label === "Enter contest" ? "primary" : "secondary"} onClick={go}>{label}</Button>;
   }
+  // Contest registration happens on the event page, where people see what is shared with the organizer.
+  if (event.contestState === "SCHEDULED" && !event.registered && event.registrationStatus !== "REMOVED") return <Button size={size} full={full} onClick={go}>Register</Button>;
   if (event.registrationStatus === "PENDING") return <Button size={size} full={full} variant="secondary" onClick={onToggle}>Pending approval · cancel</Button>;
   if (event.registrationStatus === "REMOVED") return <Button size={size} full={full} variant="secondary" disabled>Not admitted</Button>;
   return <Button size={size} full={full} variant={event.registered ? "secondary" : "primary"} onClick={onToggle}>{event.registered ? (full ? "Registered, cancel" : "Registered") : "Register"}</Button>;
