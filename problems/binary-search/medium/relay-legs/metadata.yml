@@ -1,0 +1,8 @@
+id: relay-legs
+pattern: binary-search
+difficulty: MEDIUM
+language: JAVA
+timeLimitMs: 2000
+memoryLimitMb: 128
+status: local-draft
+author: claude-draft

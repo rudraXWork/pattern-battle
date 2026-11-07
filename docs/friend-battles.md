@@ -1,6 +1,6 @@
 # Test a friend battle locally
 
-This milestone supports private rooms with one graded question and two to four registered players. Java 21, Python 3 and C++17 use the same Docker judge as practice. The current graded question is Relay Pair Budget; the 75 sample-only drafts and external LeetCode links cannot be selected for a battle.
+This milestone supports private rooms with one graded question and two to four registered players. Java 21, Python 3 and C++17 use the same Docker judge as practice. Any graded question can be chosen; the 75 sample-only drafts and external LeetCode links cannot be selected for a battle.
 
 ## Start the application
 

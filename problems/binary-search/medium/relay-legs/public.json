@@ -1,0 +1,29 @@
+{
+  "id": "relay-legs",
+  "slug": "relay-legs",
+  "title": "Relay Legs",
+  "patternId": "p-binary-search",
+  "patternName": "Binary Search",
+  "difficulty": "MEDIUM",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "xp": 70,
+  "statementMd": "A charity relay is split into n legs that are run in order, and leg i is L[i] kilometres long. Exactly k runners take part. The legs are divided into k consecutive blocks, each with at least one leg. Runner 1 runs the first block, runner 2 the next one, and so on.\n\nThe organizers want the toughest assignment to be as easy as possible. Find the smallest possible value of the longest distance covered by any single runner.\n\n### Input\n\nThe first line contains n and k. The second line contains n integers L[1], ..., L[n].\n\n### Output\n\nPrint the smallest possible longest distance as one integer.\n\n### Constraints\n\n- 1 <= k <= n <= 100000\n- 1 <= L[i] <= 10000\n\n### Submission\n\nRead stdin and write the answer to stdout. Java 21 (public class Main), Python 3, and C++17 are available.",
+  "samples": [
+    {
+      "input": "6 3\n4 8 2 6 3 5\n",
+      "expected": "12\n",
+      "explanation": "Runner 1 takes legs 1 to 2 (12 km), runner 2 legs 3 to 5 (11 km) and runner 3 leg 6 (5 km). With nobody allowed more than 11 km, four runners would be needed."
+    },
+    {
+      "input": "3 3\n5 1 9\n",
+      "expected": "9\n",
+      "explanation": "Each runner gets exactly one leg, so the longest run is the 9 km leg."
+    }
+  ],
+  "hints": [
+    "If the relay can be covered with nobody running more than X km, it can also be covered under any larger limit.",
+    "For a fixed limit, keep giving legs to the current runner until the next leg would push them over, then start a new runner. This greedy pass uses as few runners as possible.",
+    "Binary search the limit between the longest single leg and the total distance. Needing fewer than k runners is fine, because a block can always be split further."
+  ]
+}

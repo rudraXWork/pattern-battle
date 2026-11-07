@@ -1,0 +1,29 @@
+{
+  "id": "trail-battery",
+  "slug": "trail-battery",
+  "title": "Trail Battery",
+  "patternId": "p-sliding-window",
+  "patternName": "Sliding Window",
+  "difficulty": "EASY",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "xp": 40,
+  "statementMd": "A survey rover crosses a trail made of n segments, always in order from west to east. Crossing segment i drains d[i] units of battery. On a full charge the battery holds E units, and the rover may begin its run at any segment.\n\nFind the largest number of consecutive segments the rover can cross on a single full charge, meaning their total drain is at most E. A segment with zero drain still counts. If no single segment fits, print 0.\n\n### Input\n\nThe first line contains n and E. The second line contains n integers d[1], ..., d[n].\n\n### Output\n\nPrint the largest number of consecutive segments as one integer.\n\n### Constraints\n\n- 1 <= n <= 100000\n- 0 <= d[i] <= 1000000000\n- 0 <= E <= 100000000000000\n- Running totals can exceed a 32-bit integer.\n\n### Submission\n\nRead stdin and write the answer to stdout. Java 21 (public class Main), Python 3, and C++17 are available.",
+  "samples": [
+    {
+      "input": "6 10\n4 2 5 1 3 7\n",
+      "expected": "3\n",
+      "explanation": "Segments 2 to 4 drain 2 + 5 + 1 = 8 and segments 3 to 5 drain 5 + 1 + 3 = 9. Every run of four consecutive segments drains more than 10."
+    },
+    {
+      "input": "3 0\n0 1 0\n",
+      "expected": "1\n",
+      "explanation": "With no charge only a zero-drain segment can be crossed, and the two such segments are not next to each other."
+    }
+  ],
+  "hints": [
+    "If a stretch of segments fits on one charge, every shorter stretch inside it fits too.",
+    "Keep a window from left to right. Extend it one segment at a time, and shrink it from the left only while it drains more than E.",
+    "Each segment enters and leaves the window at most once, so the scan is linear. Keep the running total in a 64-bit integer."
+  ]
+}

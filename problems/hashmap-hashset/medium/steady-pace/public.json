@@ -1,0 +1,29 @@
+{
+  "id": "steady-pace",
+  "slug": "steady-pace",
+  "title": "Steady Pace",
+  "patternId": "p-hashing",
+  "patternName": "HashMap & HashSet",
+  "difficulty": "MEDIUM",
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "xp": 70,
+  "statementMd": "A coach writes down the stopwatch reading t[i], in seconds, as a runner passes checkpoint i, for checkpoints 1 to n in order. The stopwatch is unreliable, so readings can repeat or even go backwards.\n\nA pair of checkpoints i < j is steady when the reading advanced by exactly one second per checkpoint between them:\n\nt[j] - t[i] = j - i\n\nCount the steady pairs.\n\n### Input\n\nThe first line contains n. The second line contains n integers t[1], ..., t[n].\n\n### Output\n\nPrint the number of steady pairs as one integer.\n\n### Constraints\n\n- 1 <= n <= 100000\n- 0 <= t[i] <= 1000000000\n- The answer may exceed a 32-bit integer.\n\n### Submission\n\nRead stdin and write the answer to stdout. Java 21 (public class Main), Python 3, and C++17 are available.",
+  "samples": [
+    {
+      "input": "5\n3 4 9 6 7\n",
+      "expected": "6\n",
+      "explanation": "Checkpoints 1, 2, 4 and 5 are steady with each other, for example t[4] - t[1] = 6 - 3 = 3 = 4 - 1. Checkpoint 3 is steady with none of them. Four checkpoints form six pairs."
+    },
+    {
+      "input": "4\n10 10 10 10\n",
+      "expected": "0\n",
+      "explanation": "The reading never moved, so no pair advanced by one second per checkpoint."
+    }
+  ],
+  "hints": [
+    "Rearrange t[j] - t[i] = j - i so that each side mentions only one checkpoint.",
+    "Two checkpoints are steady exactly when t[i] - i equals t[j] - j.",
+    "Walk left to right with a hash map from t - i to how many earlier checkpoints had that value. Add the count before recording the current checkpoint, and use a 64-bit total."
+  ]
+}

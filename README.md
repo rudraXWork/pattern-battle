@@ -21,12 +21,12 @@ npm run dev
 
 Create an account to save progress, or use **Look around first** to start a guest session. Guests can run code and see their own verdicts; they do not earn solved progress or XP and cannot post community content. No predefined account or real password is committed.
 
-Open **Questions → Relay Pair Budget** for a graded question. **Run samples** executes only the visible examples; **Submit** executes samples and hidden cases. Choose **Draft practice** in the Questions source filter for 75 additional questions that run samples in the same editor but cannot be fully submitted or earn progress yet.
+Open **Questions → Relay Pair Budget** (or any other graded question) to solve one. **Run samples** executes only the visible examples; **Submit** executes samples and hidden cases. Choose **Draft practice** in the Questions source filter for 75 additional questions that run samples in the same editor but cannot be fully submitted or earn progress yet.
 
 ## Implemented locally
 
 - Registration, login, session restoration, and logout with revocable bearer tokens
-- Fifteen roadmap categories, including Trees, Graphs, and Dynamic Programming; one graded original Two Pointers problem and 75 sample-only drafts run in the local judge
+- Fifteen roadmap categories, including Trees, Graphs, and Dynamic Programming; five graded questions (Two Pointers, Sliding Window, HashMap, Stacks, Binary Search) and 75 sample-only drafts run in the local judge. Four of the five are drafts written by Claude and still need content-team review (see each package's `review.md`)
 - 138 external LeetCode practice links from the latest frontend branch; these open on LeetCode and do not count toward Pattern Battle solves or XP
 - Java, Python, and C++ editor with separate local drafts per user, problem, and language
 - Real asynchronous sample runs and full submissions
