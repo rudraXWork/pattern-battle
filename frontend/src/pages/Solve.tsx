@@ -221,7 +221,7 @@ function ExternalProblem({ problem }: { problem: Problem }) {
   );
 }
 
-function Statement({ problem }: { problem: Problem }) {
+export function Statement({ problem }: { problem: Problem }) {
   return (
     <article className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 text-[13.5px] leading-relaxed text-text">

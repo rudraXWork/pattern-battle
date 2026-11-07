@@ -34,8 +34,12 @@ Open **Questions → Relay Pair Budget** for a graded question. **Run samples** 
 - Measured slowest-test time and peak sandbox memory, saved with each verdict
 - Saved source, verdicts, history, bookmarks, hints, solved progress, and derived statistics
 - Server-backed profile, editor preferences, notifications, doubts/answers/votes/reports, and event creation/registration
+- Private battles for two to four signed-in players: room codes and invitation links, ready-up, shared countdown/timer, Java/Python/C++ submissions, server-calculated scores, personal hint penalties, and post-match review
+- Reconnecting restores rooms and personal drafts; scoreboards refresh every three seconds, and other players' source code stays private
 
-Battle rooms, live multiplayer, social login, and cloud deployment are later work. Their unfinished controls do not create demo results. Reports are stored for team review; an automated moderation service and timed event reminders are not implemented.
+Open **Battlegrounds** to create a room or join with a code. For a local two-player test, use a normal browser window and an incognito window with separate accounts. See [docs/friend-battles.md](docs/friend-battles.md) for the full test flow and scoring rules.
+
+Public/paid battles, social login, and cloud deployment are later work. Reports are stored for team review; an automated moderation service and timed event reminders are not implemented.
 
 ## Structure
 
@@ -63,10 +67,10 @@ npm run test:integration
 
 The sandbox tests execute real Java, Python, and C++ in Docker and cover bad output, compilation failures, crashes, infinite loops, output floods, memory exhaustion, network/filesystem restrictions, and cleanup. Integration tests start a temporary API and worker against the local database, create their own disposable accounts, and remove their own test records afterward.
 
-The draft problem is tested with an independent brute-force oracle, deterministic cases, duplicates, boundaries, and a case whose answer exceeds 32 bits. It still needs Engineek's content/difficulty review before a public release or battles.
+The graded problem is tested with an independent brute-force oracle, deterministic cases, duplicates, boundaries, and a case whose answer exceeds 32 bits. It still needs Engineek's content/difficulty review before a public release or public/paid battles.
 
 ## Team and workflow
 
 Rudra Narayan Jena, Roshan M. Nair, Ronit Saxena, and Saksham Kamra.
 
-The repository is private because it contains reference solutions and hidden tests. All public question content must be independently created by Engineek. Work for this backend milestone stays on `backend-dev`; integration into `develop` or `main` is a separate team decision. See [docs/plan.md](docs/plan.md) and [docs/local-backend.md](docs/local-backend.md).
+The repository is private because it contains reference solutions and hidden tests. All public question content must be independently created by Engineek. Work for this battle milestone stays on `backend-dev`; integration into `frontend-dev` or `main` is a separate team decision. See [docs/plan.md](docs/plan.md) and [docs/local-backend.md](docs/local-backend.md).

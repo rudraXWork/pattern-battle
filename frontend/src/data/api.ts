@@ -80,8 +80,15 @@ export const api = {
   async getStats() { const stats = await request<UserStats>('/stats'); store.load({ stats }); return stats; },
   getActivity: () => request<ActivityEntry[]>('/activity'),
   getAchievements: () => request<Achievement[]>('/achievements'),
-  getBattles: () => request<Battle[]>('/battles'),
+  getBattles: () => store.snapshot().session.status === 'authenticated' ? request<Battle[]>('/battles') : Promise.resolve<Battle[]>([]),
   getBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}`),
+  createBattle: (problemId: string, durationMin: number) => request<Battle>('/battles', { method: 'POST', body: body({ problemId, durationMin }) }),
+  joinBattle: (code: string) => request<Battle>('/battles/join', { method: 'POST', body: body({ code }) }),
+  setBattleReady: (id: string, ready: boolean) => request<Battle>(`/battles/${pathId(id)}/ready`, { method: 'PUT', body: body({ ready }) }),
+  startBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}/start`, { method: 'POST' }),
+  getBattleProblem: (id: string) => request<Problem>(`/battles/${pathId(id)}/problem`),
+  getBattleSubmissions: (id: string) => request<Submission[]>(`/battles/${pathId(id)}/submissions`),
+  revealBattleHint: (id: string, revealed: number) => request<Battle>(`/battles/${pathId(id)}/hints`, { method: 'POST', body: body({ revealed }) }),
   getEvents: () => request<OrgEvent[]>('/events'),
   getThreads: () => request<Thread[]>('/threads'),
   getThread: async (id: string) => (await api.getThreads()).find((t) => t.id === id),
@@ -117,13 +124,13 @@ export const api = {
     catch (err) { api.showError(err); }
   },
   showError(err: unknown) { store.pushToast({ title: err instanceof Error ? err.message : 'The request failed.', tone: 'default' }); },
-  async submit(problemId: string, sourceCode: string, language: Language, onStage?: (verdict: Verdict) => void, mode: 'SAMPLES' | 'SUBMIT' = 'SUBMIT'): Promise<Submission> {
-    let job = await request<Submission>('/submissions', { method: 'POST', body: body({ problemId, sourceCode, language, mode }) });
+  async submit(problemId: string, sourceCode: string, language: Language, onStage?: (verdict: Verdict) => void, mode: 'SAMPLES' | 'SUBMIT' = 'SUBMIT', battleId?: string): Promise<Submission> {
+    let job = await request<Submission>('/submissions', { method: 'POST', body: body({ problemId, sourceCode, language, mode, battleId }) });
     const deadline = Date.now() + 180000;
     while (job.verdict === 'PENDING' || job.verdict === 'RUNNING') {
       onStage?.(job.verdict);
       if (Date.now() > deadline) throw new Error('The judge is taking longer than expected. Check submission history for the result.');
-      await new Promise((resolve) => setTimeout(resolve, 750));
+      await new Promise((resolve) => setTimeout(resolve, battleId ? 1500 : 750));
       job = await request<Submission>(`/submissions/${job.id}`);
     }
     await Promise.all([account(), api.getStats()]);

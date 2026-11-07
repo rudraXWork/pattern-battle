@@ -94,7 +94,7 @@ export function Login() {
             {[
               "Pattern-wise roadmap with real mastery tracking",
               "Original problems, written and tested in house",
-              "Private friend battles planned for the next phase",
+              "Private friend battles for two to four players",
             ].map((line) => (
               <p key={line} className="flex items-start gap-2.5 text-[13px] text-muted">
                 <span className="mt-1.5 size-1 shrink-0 rounded-full bg-accent" />
