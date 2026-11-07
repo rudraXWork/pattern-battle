@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { availableParallelism } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { initialize, query, transaction, pool } from '../../backend/src/db.js';
 import { judge, command } from './sandbox.js';
@@ -17,15 +18,26 @@ await heartbeat();
 const timer = setInterval(() => { void heartbeat().catch(console.error); }, 3000);
 process.on('SIGINT', () => { stopping = true; });
 process.on('SIGTERM', () => { stopping = true; });
-console.log('Judge ready for Java, Python, and C++. Waiting for submissions.');
-try {
+
+// Submissions judged at the same time by this worker. Each sandbox is capped at one CPU, so leave
+// a core for the database, API and Docker; more parallel jobs than cores makes timings unfair.
+const concurrency = Math.max(1, Number(process.env.JUDGE_CONCURRENCY) || Math.min(4, availableParallelism() - 1));
+
+// Jobs left RUNNING by a worker that stopped heartbeating become infrastructure errors.
+async function recoverAbandoned() {
+  const { rows: abandoned } = await query("UPDATE submissions s SET verdict='JUDGE_ERROR',finished_at=now(),result=$1 WHERE verdict='RUNNING' AND NOT EXISTS(SELECT 1 FROM judge_workers w WHERE w.id=s.worker_id AND w.heartbeat_at>now()-interval '15 seconds') RETURNING worker_id", [{ runtimeError: 'The worker stopped while judging. Please resubmit.' }]);
+  for (const owner of new Set(abandoned.map((r) => r.worker_id).filter(Boolean))) {
+    const found = await command(['ps', '-aq', '--filter', `label=pattern-battle-worker=${owner}`]);
+    const containers = found.stdout.toString().trim().split(/\s+/).filter((s) => /^[a-f0-9]{12,64}$/.test(s));
+    if (containers.length) await command(['rm', '-f', ...containers]);
+  }
+}
+const recovery = setInterval(() => { void recoverAbandoned().catch(console.error); }, 5000);
+await recoverAbandoned();
+console.log(`Judge ready for Java, Python, and C++ (${concurrency} at a time). Waiting for submissions.`);
+
+async function loop() {
   while (!stopping) {
-    const { rows: abandoned } = await query("UPDATE submissions s SET verdict='JUDGE_ERROR',finished_at=now(),result=$1 WHERE verdict='RUNNING' AND NOT EXISTS(SELECT 1 FROM judge_workers w WHERE w.id=s.worker_id AND w.heartbeat_at>now()-interval '15 seconds') RETURNING worker_id", [{ runtimeError: 'The worker stopped while judging. Please resubmit.' }]);
-    for (const owner of new Set(abandoned.map((r) => r.worker_id).filter(Boolean))) {
-      const found = await command(['ps', '-aq', '--filter', `label=pattern-battle-worker=${owner}`]);
-      const containers = found.stdout.toString().trim().split(/\s+/).filter((s) => /^[a-f0-9]{12,64}$/.test(s));
-      if (containers.length) await command(['rm', '-f', ...containers]);
-    }
     const job = await transaction(async (db) => {
       const { rows: [row] } = await db.query("SELECT s.*,p.data FROM submissions s JOIN problems p ON p.id=s.problem_id WHERE s.verdict='PENDING' ORDER BY s.created_at FOR UPDATE OF s SKIP LOCKED LIMIT 1");
       if (!row) return null;
@@ -56,12 +68,18 @@ try {
           AND NOT EXISTS(SELECT 1 FROM battle_players bp WHERE bp.battle_id=b.id AND NOT EXISTS(
             SELECT 1 FROM submissions s WHERE s.battle_id=b.id AND s.user_id=bp.user_id AND s.mode='SUBMIT' AND s.verdict='ACCEPTED'))`, [job.battle_id]);
       }
-      await db.query('INSERT INTO notifications(id,user_id,data) VALUES($1,$2,$3)', [randomUUID(),job.user_id,{ kind: 'VERDICT', title: `${result.verdict.replaceAll('_',' ')}: ${job.data.title}`, body: `${result.testsPassed}/${result.totalTests} tests passed`, href: `/questions/${job.problem_id}` }]);
+      // Notify only for practice submissions. Sample runs, battles and events show their verdicts on screen.
+      if (job.mode === 'SUBMIT' && !job.battle_id && !job.event_id) await db.query('INSERT INTO notifications(id,user_id,data) VALUES($1,$2,$3)', [randomUUID(),job.user_id,{ kind: 'VERDICT', title: `${result.verdict.replaceAll('_',' ')}: ${job.data.title}`, body: `${result.testsPassed}/${result.totalTests} tests passed`, href: `/questions/${job.problem_id}` }]);
     });
     console.log(`${job.id}: ${result.verdict}`);
   }
+}
+
+try {
+  await Promise.all(Array.from({ length: concurrency }, loop));
 } finally {
   clearInterval(timer);
+  clearInterval(recovery);
   await query('DELETE FROM judge_workers WHERE id=$1', [id]);
   await pool.end();
 }

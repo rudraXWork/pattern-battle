@@ -76,7 +76,7 @@ battleRoutes.post('/', async (req, res) => {
   const input = z.object({ problemId: z.string().min(1).max(100), durationMin: z.number().int().min(5).max(60) }).parse(req.body);
   const id = randomUUID();
   await transaction(async (db) => {
-    const { rows: [problem] } = await db.query("SELECT id FROM problems WHERE id=$1 AND coalesce(data->>'source','OWN')='OWN'", [input.problemId]);
+    const { rows: [problem] } = await db.query(`SELECT id FROM problems p WHERE id=$2 AND coalesce(data->>'source','OWN')='OWN' AND NOT ${data.LOCKED}`, [req.user.id, input.problemId]);
     if (!problem) fail(422, 'Choose a graded Pattern Battle question. Drafts and LeetCode links cannot be used in rooms.');
     await db.query('INSERT INTO battles(id,code,host_id,problem_id,duration_min) VALUES($1,$2,$3,$4,$5)', [id, randomBytes(5).toString('hex').toUpperCase(), req.user.id, input.problemId, input.durationMin]);
     await db.query('INSERT INTO battle_players(battle_id,user_id) VALUES($1,$2)', [id, req.user.id]);
@@ -126,7 +126,10 @@ battleRoutes.post('/:id/start', async (req, res) => {
 battleRoutes.get('/:id/problem', async (req, res) => {
   const row = await room({ query }, req.params.id, req.user.id);
   if (!row.starts_at || row.server_now < row.starts_at) fail(409, 'The question opens when the countdown ends.');
-  res.json((await data.problems(req.user.id)).find((p) => p.id === row.problem_id));
+  const { rows: [me] } = await query('SELECT hints_revealed FROM battle_players WHERE battle_id=$1 AND user_id=$2', [row.id, req.user.id]);
+  const problem = await data.problem(req.user.id, row.problem_id, { includeLocked: true });
+  // Room hints are separate from practice hints: send only the ones revealed in this room.
+  res.json(data.withHints({ ...problem, hints: row.data.hints }, me.hints_revealed));
 });
 battleRoutes.get('/:id/submissions', async (req, res) => {
   await room({ query }, req.params.id, req.user.id);

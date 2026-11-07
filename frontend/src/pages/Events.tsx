@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { CalendarBlankIcon, TicketIcon, UsersIcon } from "@phosphor-icons/react";
 import { Page, PageHeader } from "@/components/layout/AppShell";
 import {
@@ -18,7 +19,7 @@ import { api } from "@/data/api";
 import { useAppState } from "@/data/store";
 import { cn } from "@/lib/cn";
 import { dateTime, duration, relativeTime } from "@/lib/format";
-import type { EventKind, OrgEvent } from "@/data/types";
+import type { EventKind, OrgEvent, Problem } from "@/data/types";
 
 const kindLabel: Record<EventKind, string> = {
   CONTEST: "Contest",
@@ -127,6 +128,15 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
   const [seats, setSeats] = useState("100");
   const [summary, setSummary] = useState("");
   const [tags, setTags] = useState("");
+  const [bank, setBank] = useState<Problem[]>([]);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [freezeMin, setFreezeMin] = useState("15");
+  const [requireApproval, setRequireApproval] = useState(false);
+  const navigate = useNavigate();
+  const runsCode = kind === "CONTEST" || kind === "HACKATHON" || kind === "COMPANY_CHALLENGE";
+  useEffect(() => {
+    if (open && !bank.length) void api.getProblems().then((all) => setBank(all.filter((p) => p.source === "OWN"))).catch(() => {});
+  }, [open, bank.length]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -134,6 +144,7 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
     setTitle("");
     setSummary("");
     setTags("");
+    setChosen([]);
     setErrors({});
   }
 
@@ -143,11 +154,12 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
     if (summary.trim().length < 20) next.summary = "Say what happens, in a sentence or two.";
     if (!startsAt) next.startsAt = "Pick a start date and time.";
     if (Number(seats) < 2) next.seats = "At least two seats.";
+    if (runsCode && chosen.length && Number(freezeMin) >= Number(durationMin)) next.freezeMin = "The freeze must be shorter than the contest.";
     setErrors(next);
     if (Object.keys(next).length) return;
 
     setSaving(true);
-    try { await api.createEvent({
+    try { const created = await api.createEvent({
       title: title.trim(),
       kind,
       host: {
@@ -164,9 +176,11 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
         .map((t) => t.trim())
         .filter(Boolean)
         .slice(0, 5),
+      ...(runsCode && chosen.length ? { problems: chosen.map((id) => ({ id })), freezeMin: Number(freezeMin) || 0, requireApproval } : {}),
     });
     reset();
     onClose();
+    if (runsCode && chosen.length) navigate(`/events/${created.id}/manage`);
     } catch (err) { setErrors({ title: err instanceof Error ? err.message : "Could not create event." }); }
     finally { setSaving(false); }
   }
@@ -179,7 +193,7 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
         onClose();
       }}
       title="Host an event"
-      description="It appears in the events list straight away, with you registered as the organiser."
+      description="It appears in the events list straight away. Add questions to run it as a live contest with a leaderboard, organizer controls and a projector reveal."
       width={560}
       footer={
         <>
@@ -274,6 +288,28 @@ function HostEventModal({ open, onClose }: { open: boolean; onClose: () => void 
           error={errors.summary}
         />
 
+        {runsCode && (
+          <div className="flex flex-col gap-3 rounded-sm border border-line p-3">
+            <div>
+              <p className="text-[13px] font-medium text-text-hi">Run it as a coding contest</p>
+              <p className="text-[12px] text-muted">Pick the questions. Leave empty to list the event without running it here. Points: easy 100, medium 200, hard 300; you can change them later.</p>
+            </div>
+            {bank.length === 0 && <p className="text-[12px] text-muted">Loading graded questions…</p>}
+            {bank.map((p) => (
+              <label key={p.id} className="flex items-center gap-2.5 text-[13px] text-text">
+                <input type="checkbox" checked={chosen.includes(p.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, p.id] : chosen.filter((id) => id !== p.id))} className="h-4 w-4 accent-[var(--color-accent)]" />
+                {p.title}<span className="text-[11px] text-muted">{p.difficulty.toLowerCase()} · {p.patternName}</span>
+              </label>
+            ))}
+            {chosen.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input label="Freeze last (minutes)" type="number" min={0} value={freezeMin} onChange={(e) => setFreezeMin(e.target.value)} error={errors.freezeMin} helper="0 for no freeze" />
+                <label className="flex items-start gap-2.5 pt-6 text-[13px] text-text"><input type="checkbox" checked={requireApproval} onChange={(e) => setRequireApproval(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]" />Approve each registration</label>
+              </div>
+            )}
+          </div>
+        )}
+
         <Input
           label="Tags"
           value={tags}
@@ -300,6 +336,22 @@ function initialsOf(name: string) {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+/** The main button on an event card: register, or go to the contest/console depending on state. */
+function EventAction({ event, onToggle, size, full }: { event: OrgEvent; onToggle: () => void; size?: "sm"; full?: boolean }) {
+  const navigate = useNavigate();
+  const go = () => navigate(event.isOrganizer && event.contestState ? `/events/${event.id}/manage` : `/events/${event.id}`);
+  if (event.isOrganizer && event.contestState) return <Button size={size} full={full} onClick={go}>Manage</Button>;
+  if (event.contestState && event.contestState !== "SCHEDULED") {
+    const label = event.contestState === "PUBLISHED" ? "Results" : event.registrationStatus === "APPROVED" && (event.contestState === "LIVE" || event.contestState === "PAUSED") ? "Enter contest" : "Leaderboard";
+    return <Button size={size} full={full} variant={label === "Enter contest" ? "primary" : "secondary"} onClick={go}>{label}</Button>;
+  }
+  // Contest registration happens on the event page, where people see what is shared with the organizer.
+  if (event.contestState === "SCHEDULED" && !event.registered && event.registrationStatus !== "REMOVED") return <Button size={size} full={full} onClick={go}>Register</Button>;
+  if (event.registrationStatus === "PENDING") return <Button size={size} full={full} variant="secondary" onClick={onToggle}>Pending approval · cancel</Button>;
+  if (event.registrationStatus === "REMOVED") return <Button size={size} full={full} variant="secondary" disabled>Not admitted</Button>;
+  return <Button size={size} full={full} variant={event.registered ? "secondary" : "primary"} onClick={onToggle}>{event.registered ? (full ? "Registered, cancel" : "Registered") : "Register"}</Button>;
 }
 
 function HostMark({ event, size = 38 }: { event: OrgEvent; size?: number }) {
@@ -335,7 +387,7 @@ function FeaturedEvent({ event, onToggle }: { event: OrgEvent; onToggle: () => v
           </div>
 
           <h2 className="text-xl leading-snug font-bold tracking-[-0.01em] text-text-hi">
-            {event.title}
+            <Link to={`/events/${event.id}`} className="hover:text-accent">{event.title}</Link>
           </h2>
           <p className="max-w-xl text-[13px] leading-relaxed text-muted">{event.summary}</p>
 
@@ -361,11 +413,11 @@ function FeaturedEvent({ event, onToggle }: { event: OrgEvent; onToggle: () => v
 
           <div className="flex flex-col gap-3">
             <ProgressLine value={event.seatsTaken / event.seats} />
-            <Button variant={event.registered ? "secondary" : "primary"} full onClick={onToggle}>
-              {event.registered ? "Registered, cancel" : "Register"}
-            </Button>
+            <EventAction event={event} onToggle={onToggle} full />
             <p className="num text-center text-[11px] text-faint">
-              starts {relativeTime(event.startsAt)}
+              {event.contestState && event.contestState !== "SCHEDULED"
+                ? { LIVE: "live now", PAUSED: "paused", ENDED: "ended · results pending", CONFIRMED: "ended · results pending", PUBLISHED: "results are out" }[event.contestState]
+                : `starts ${relativeTime(event.startsAt)}`}
             </p>
           </div>
         </div>
@@ -386,7 +438,7 @@ function EventCard({ event, onToggle }: { event: OrgEvent; onToggle: () => void 
       </div>
 
       <div className="flex-1">
-        <h3 className="text-[14px] leading-snug font-semibold text-text-hi">{event.title}</h3>
+        <h3 className="text-[14px] leading-snug font-semibold text-text-hi"><Link to={`/events/${event.id}`} className="hover:text-accent">{event.title}</Link></h3>
         <p className="mt-2 line-clamp-3 text-[12.5px] leading-relaxed text-muted">{event.summary}</p>
       </div>
 
@@ -397,9 +449,7 @@ function EventCard({ event, onToggle }: { event: OrgEvent; onToggle: () => void 
           <span className="num text-[11px] text-faint">
             {event.seats - event.seatsTaken} seats left
           </span>
-          <Button size="sm" variant={event.registered ? "secondary" : "primary"} onClick={onToggle}>
-            {event.registered ? "Registered" : "Register"}
-          </Button>
+          <EventAction event={event} onToggle={onToggle} size="sm" />
         </div>
       </div>
     </Panel>

@@ -16,5 +16,11 @@
     { "id": "p-graphs", "slug": "graphs", "name": "Graphs", "blurb": "Nodes, edges, traversal and shortest paths.", "requires": ["p-trees", "p-queues"], "x": 1220, "y": 160, "milestone": "Serious territory" },
     { "id": "p-dp", "slug": "dynamic-programming", "name": "Dynamic Programming", "blurb": "Overlapping subproblems, remembered.", "requires": ["p-graphs", "p-sorting"], "x": 1420, "y": 240, "milestone": "The final climb" }
   ],
-  "packages": ["two-pointers/easy/relay-pair-budget"]
+  "packages": [
+    "two-pointers/easy/relay-pair-budget",
+    "sliding-window/easy/trail-battery",
+    "hashmap-hashset/medium/steady-pace",
+    "stacks/medium/signal-towers",
+    "binary-search/medium/relay-legs"
+  ]
 }

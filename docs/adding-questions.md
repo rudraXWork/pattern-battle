@@ -42,6 +42,8 @@ Add the package directory to `packages` in `problems/catalog.json`. The 15 roadm
 
 The frontend branch also supplied 75 placeholder question drafts in `frontend/src/data/bank.ts`. A copy in `problems/drafts.json` is available for sample-only editor practice. It cannot be fully submitted or award progress. Review originality/licensing and build reference solutions in all three languages plus hidden tests before promoting any draft into a graded package. Keep the Exercism license with adapted statements. Its suggested LeetCode list is link-only practice, never served as Pattern Battle question text or graded by our judge.
 
+`npm run test:questions` (or `npm run test:questions -- <question-id>`) runs every registered question's `optimal.java`, `optimal.py` and `optimal.cpp` through the real sandbox and expects Accepted, and expects `brute.java` to exceed the time limit.
+
 Before release, verify:
 
 1. Sample explanations and hidden outputs are correct.

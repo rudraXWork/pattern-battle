@@ -42,9 +42,9 @@ Limits need performance tests, not only small examples. The current 100,000-valu
 
 ## Queue and persistence
 
-Jobs are saved before the HTTP 202 response. Workers claim rows in a transaction using `FOR UPDATE SKIP LOCKED`. Heartbeats allow the API to reject new jobs with a useful 503 when no worker is online. A user may have at most three active jobs, with eight active jobs across the local judge. Admissions are serialized using a PostgreSQL advisory lock so concurrent requests cannot overfill the queue.
+Jobs are saved before the HTTP 202 response. Workers claim rows in a transaction using `FOR UPDATE SKIP LOCKED`. Heartbeats allow the API to reject new jobs with a useful 503 when no worker is online. A user may have at most three active jobs; `JUDGE_QUEUE_LIMIT` (default 100) caps active jobs across the judge. One worker judges `JUDGE_CONCURRENCY` submissions at a time (default: CPU cores minus one, at most 4). Each test still runs in a fresh container; the next test's container is created and loaded while the previous one is inspected and removed, never while code is being timed. Admissions are serialized using a PostgreSQL advisory lock so concurrent requests cannot overfill the queue.
 
-When a worker has no heartbeat for 15 seconds, its RUNNING jobs become explicit infrastructure errors when a worker next checks the queue. Containers are labelled with the worker ID so the replacement worker can remove its abandoned containers. Preparation failures are saved as infrastructure errors without stopping the worker loop.
+When a worker has no heartbeat for 15 seconds, its RUNNING jobs become explicit infrastructure errors at the next recovery sweep (every 5 seconds). Containers are labelled with the worker ID so the replacement worker can remove its abandoned containers. Preparation failures are saved as infrastructure errors without stopping the worker loop.
 
 Final results and solved progress are committed together. A unique `(user_id, problem_id)` key prevents duplicate solve credit. Stats and XP derive from saved solves and recorded hint usage. Guests have isolated sessions and submission history, but never enter `solved`. Another user cannot retrieve their source or verdict history. Samples and infrastructure failures do not enter practice accuracy.
 

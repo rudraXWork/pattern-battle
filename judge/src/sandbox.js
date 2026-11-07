@@ -57,7 +57,7 @@ async function remove(name) {
 }
 
 export async function judge(source, tests, { timeLimitMs = 2000, memoryLimitMb = 128, language = 'JAVA', owner } = {}) {
-  let compiler, runner;
+  let compiler, runner, next;
   const results = [];
   const base = { testsPassed: 0, totalTests: tests.length, executionTimeMs: 0, memoryKb: null, results };
   const program = programs[language];
@@ -69,23 +69,39 @@ export async function judge(source, tests, { timeLimitMs = 2000, memoryLimitMb =
     const archive = await command(['exec', compiler, 'tar', '-cf', '-', '-C', '/workspace', '.'], '', 10000, 8 * 1024 * 1024);
     if (archive.code !== 0 || archive.overflow || archive.timedOut) throw new Error('Could not collect compiled classes.');
     await remove(compiler); compiler = null;
+    // Every test still gets a brand-new container. To save time, the next container is created and
+    // loaded while the previous one is inspected and removed. Nothing else runs during the timed part.
+    const prepare = async () => {
+      const name = await container(memoryLimitMb, language === 'CPP', owner);
+      const copy = await command(['exec','-i',name,'tar','--no-same-owner','-xf','-','-C','/workspace'], archive.stdout);
+      if (copy.code !== 0 || copy.timedOut) { await remove(name); throw new Error(`Could not prepare the runtime: ${copy.stderr}`); }
+      return name;
+    };
+    next = prepare();
     for (const [i, test] of tests.entries()) {
-      runner = await container(memoryLimitMb, language === 'CPP', owner);
-      const copy = await command(['exec','-i',runner,'tar','--no-same-owner','-xf','-','-C','/workspace'], archive.stdout);
-      if (copy.code !== 0 || copy.timedOut) throw new Error(`Could not prepare the runtime: ${copy.stderr}`);
+      runner = await next;
+      next = null;
       const start = performance.now();
       const run = await command(['exec','-i',runner,...program.run(memoryLimitMb)], test.input, timeLimitMs);
       const ms = Math.round(performance.now() - start);
-      const inspect = await command(['inspect','--format','{{.State.OOMKilled}}',runner]);
-      const usage = await command(['exec',runner,'sh','-c','cat /sys/fs/cgroup/memory.peak; cat /sys/fs/cgroup/memory.events']);
+      const [inspect, usage] = await Promise.all([
+        command(['inspect','--format','{{.State.OOMKilled}}',runner]),
+        command(['exec',runner,'sh','-c','cat /sys/fs/cgroup/memory.peak; cat /sys/fs/cgroup/memory.events']),
+      ]);
       const [peak, ...events] = usage.stdout.toString().trim().split('\n');
       const memoryKb = usage.code === 0 && /^\d+$/.test(peak) ? Math.ceil(Number(peak) / 1024) : null;
       const outOfMemory = inspect.stdout.toString().trim() === 'true' || events.some((line) => /^oom_kill [1-9]\d*$/.test(line)) || (run.code !== 0 && /java\.lang\.OutOfMemoryError|MemoryError|std::bad_alloc/.test(run.stderr));
-      await remove(runner); runner = null;
       base.executionTimeMs = Math.max(base.executionTimeMs, ms);
       if (memoryKb !== null) base.memoryKb = Math.max(base.memoryKb ?? 0, memoryKb);
       const passed = run.code === 0 && !run.timedOut && !run.overflow && !outOfMemory && normalize(run.stdout.toString()) === normalize(test.expected);
       results.push({ index: i + 1, passed, timeMs: ms, memoryKb, hidden: test.hidden });
+      const done = runner;
+      runner = null;
+      if (passed && i + 1 < tests.length) {
+        next = prepare();
+        next.catch(() => {}); // awaited on the next iteration; avoid an unhandled rejection meanwhile
+        await remove(done);
+      } else await remove(done);
       if (passed) { base.testsPassed++; continue; }
       if (outOfMemory) return { ...base, verdict: 'MEMORY_LIMIT_EXCEEDED', runtimeError: 'The sandbox memory limit was exceeded.' };
       if (run.timedOut) return { ...base, verdict: 'TIME_LIMIT_EXCEEDED' };
@@ -100,5 +116,6 @@ export async function judge(source, tests, { timeLimitMs = 2000, memoryLimitMb =
   } finally {
     await remove(runner);
     await remove(compiler);
+    if (next) await remove(await next.catch(() => null));
   }
 }

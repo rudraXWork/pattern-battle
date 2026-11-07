@@ -114,7 +114,7 @@ export function Solve() {
             onChange={setPanel}
             options={[
               { value: "statement", label: "Statement" },
-              { value: "hints", label: "Hints", count: problem.hints.length },
+              { value: "hints", label: "Hints", count: problem.hintCount ?? problem.hints.length },
               { value: "submissions", label: "Submissions", count: history.length },
             ]}
             className="shrink-0 px-4 lg:px-6"
@@ -128,7 +128,7 @@ export function Solve() {
                 <p className="text-[12.5px] leading-relaxed text-muted">
                   {problem.source === "DRAFT" ? "Draft hints are free. Reveal them in order, starting with the smallest nudge." : "Hints cost a small XP deduction and are recorded against this problem. They are ordered, so the first one is the smallest nudge."}
                 </p>
-                {problem.hints.map((hint, i) => (
+                {Array.from({ length: problem.hintCount ?? problem.hints.length }, (_, i) => problem.hints[i]).map((hint, i) => (
                   <div
                     key={i}
                     className="rounded-md border border-line-strong bg-panel p-3.5"
@@ -145,7 +145,7 @@ export function Solve() {
                           size="sm"
                           variant="secondary"
                           disabled={i > revealed}
-                          onClick={() => { void api.revealHint(id, i + 1).then((r) => setRevealed(r.revealed)).catch(api.showError); }}
+                          onClick={() => { void api.revealHint(id, i + 1).then((r) => { setProblem((p) => p && { ...p, hints: r.hints }); setRevealed(r.revealed); }).catch(api.showError); }}
                         >
                           Reveal {problem.source === "DRAFT" || i === 0 ? "" : `(-${5 * (i + 1)} XP)`}
                         </Button>
