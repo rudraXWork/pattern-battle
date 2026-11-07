@@ -63,6 +63,8 @@ test('event submissions are judged by the real sandbox and scored on the leaderb
   assert.deepEqual(results.map((r) => r.verdict), ['ACCEPTED', 'ACCEPTED', 'WRONG_ANSWER']);
   assert.ok(results[0].totalTests > 3 && results[0].testsPassed === results[0].totalTests, 'hidden tests ran');
   assert.ok(results.every((r) => r.eventId === ev.id));
+  const { rows: [noise] } = await query("SELECT count(*)::int AS n FROM notifications WHERE user_id=ANY($1::uuid[]) AND data->>'kind'='VERDICT'", [[java.user.id, python.user.id, wrong.user.id]]);
+  assert.equal(noise.n, 0, 'contest verdicts do not create notifications');
 
   // Sample runs never score in events.
   const sample = await done(await submit(wrong, await source('optimal.cpp'), 'CPP', 'SAMPLES'), wrong);

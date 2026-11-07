@@ -1,7 +1,25 @@
 import { query } from './db.js';
 import { clock } from './contest.js';
 
-export async function problems(userId = null) {
+/**
+ * SQL condition: the question is in an event whose results are not published yet, and the viewer
+ * ($1) is not that event's organizer. Such questions stay out of practice and new battles so nobody
+ * can see or solve them before the contest. Abandoned events stop holding questions: one that never
+ * started a day after its scheduled time, or one whose results stayed unpublished a week after it ended.
+ */
+export const LOCKED = `EXISTS(SELECT 1 FROM event_problems ep JOIN events e ON e.id=ep.event_id
+  WHERE ep.problem_id=p.id AND e.published_at IS NULL AND e.user_id IS DISTINCT FROM $1::uuid
+    AND CASE WHEN e.started_at IS NULL THEN (e.data->>'startsAt')::timestamptz > now() - interval '1 day'
+      ELSE coalesce(e.ended_at, e.started_at + ((e.data->>'durationMin')::int + e.extra_min) * interval '1 minute'
+        + e.paused_sec * interval '1 second') > now() - interval '7 days' END)`;
+
+/**
+ * Questions with the viewer's progress. Only hints the viewer has revealed are included; the rest
+ * are counted in hintCount but never sent.
+ * @param opts.id return just this question
+ * @param opts.includeLocked include questions held for an unpublished event (battle and event views)
+ */
+export async function problems(userId = null, { id = null, includeLocked = false } = {}) {
   const { rows } = await query(`SELECT p.data,
     EXISTS(SELECT 1 FROM solved s WHERE s.problem_id=p.id AND s.user_id=$1) AS solved,
     EXISTS(SELECT 1 FROM bookmarks b WHERE b.problem_id=p.id AND b.user_id=$1) AS bookmarked,
@@ -9,8 +27,19 @@ export async function problems(userId = null) {
     (SELECT count(*)::int FROM submissions s WHERE s.problem_id=p.id AND s.user_id=$1 AND s.mode='SUBMIT') AS attempts,
     (SELECT coalesce(100.0*count(*) FILTER(WHERE verdict='ACCEPTED')/nullif(count(*),0),0) FROM submissions s WHERE s.problem_id=p.id AND s.mode='SUBMIT' AND verdict NOT IN ('PENDING','RUNNING','JUDGE_ERROR')) AS acceptance,
     coalesce((SELECT revealed FROM hints h WHERE h.problem_id=p.id AND h.user_id=$1),0) AS revealed
-    FROM problems p ORDER BY p.id`, [userId]);
-  return rows.map((r) => ({ ...r.data, source: r.data.source ?? 'OWN', solves: r.solves, acceptance: Number(r.acceptance), solvedByMe: r.solved, bookmarked: r.bookmarked, attempts: r.attempts, hintsRevealed: r.revealed }));
+    FROM problems p WHERE ($2::text IS NULL OR p.id=$2) AND ($3 OR NOT ${LOCKED}) ORDER BY p.id`, [userId, id, includeLocked]);
+  return rows.map((r) => withHints({ ...r.data, source: r.data.source ?? 'OWN', solves: r.solves, acceptance: Number(r.acceptance), solvedByMe: r.solved, bookmarked: r.bookmarked, attempts: r.attempts }, r.revealed));
+}
+
+export async function problem(userId, id, opts = {}) {
+  return (await problems(userId, { ...opts, id }))[0] ?? null;
+}
+
+/** Keep only the first `revealed` hint texts. */
+export function withHints(problem, revealed) {
+  const all = problem.hints ?? [];
+  const shown = Math.max(0, Math.min(revealed, all.length));
+  return { ...problem, hints: all.slice(0, shown), hintCount: all.length, hintsRevealed: shown };
 }
 
 export async function patterns(userId) {

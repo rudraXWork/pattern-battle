@@ -95,6 +95,7 @@ export const api = {
   /** What participants see (frozen), even when the organizer asks: used by the projector. */
   getEventStandingsPublic: (id: string) => request<EventStandings>(`/events/${pathId(id)}/standings?view=public`),
   getEventProblem: (id: string, problemId: string) => request<Problem>(`/events/${pathId(id)}/problems/${pathId(problemId)}`),
+  cancelEvent: async (id: string) => { await request<void>(`/events/${pathId(id)}`, { method: 'DELETE' }); await refreshCommunity(); },
   getEventSubmissions: (id: string) => request<Submission[]>(`/events/${pathId(id)}/submissions`),
   async registerForEvent(id: string, registered: boolean) { const event = await request<EventDetail>(`/events/${pathId(id)}/registration`, { method: 'PUT', body: body({ registered }) }); await refreshCommunity(); return event; },
   /** Organizer clock and results controls. */
@@ -134,7 +135,7 @@ export const api = {
     catch (err) { api.showError(err); }
   },
   bookmark: (id: string, bookmarked: boolean) => request(`/problems/${pathId(id)}/bookmark`, { method: 'PUT', body: body({ bookmarked }) }),
-  revealHint: (id: string, revealed: number) => request<{ revealed: number }>(`/problems/${pathId(id)}/hints`, { method: 'POST', body: body({ revealed }) }),
+  revealHint: (id: string, revealed: number) => request<{ revealed: number; hints: string[] }>(`/problems/${pathId(id)}/hints`, { method: 'POST', body: body({ revealed }) }),
   async createThread(input: { title: string; body: string; tags: string[] }) { const thread = await request<Thread>('/threads', { method: 'POST', body: body(input) }); await refreshCommunity(); store.pushToast({ title: 'Question posted', tone: 'success' }); return thread; },
   async postAnswer(id: string, text: string) { await request(`/threads/${pathId(id)}/answers`, { method: 'POST', body: body({ body: text }) }); await refreshCommunity(); },
   async acceptAnswer(id: string, answerId: string) { await request(`/threads/${pathId(id)}/answers/${pathId(answerId)}/accept`, { method: 'POST' }); await refreshCommunity(); },

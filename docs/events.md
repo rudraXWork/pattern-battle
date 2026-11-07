@@ -15,6 +15,10 @@ Any member can host an event from **Events → Host an event**. Choosing one or 
 
 The organizer of a contest cannot take part in it, because they can see the questions early.
 
+## Question locking
+
+While an event's results are unpublished, its questions are hidden from practice, hints and new battles for everyone except the organizer, so nobody can see or solve them early. Publishing releases them. An organizer can cancel an event that has not started, which also releases its questions. Abandoned events stop holding questions: one that never started a day after its scheduled time, or one whose results stayed unpublished a week after it ended.
+
 ## Scoring
 
 - Each question is worth its points (defaults: easy 100, medium 200, hard 300; editable before the start).
@@ -51,6 +55,12 @@ With a freeze of N minutes, submissions in the last N minutes of contest time sh
 | GET | `/api/events/:id/export` | organizer |
 
 `POST /api/submissions` accepts `eventId`; the contest second is fixed at admission.
+
+## Hosting a fest
+
+- Set `TRUST_PROXY=1` when the app runs behind Caddy, Nginx or a tunnel, so rate limits see each visitor's address rather than the proxy's.
+- Rate limits are per signed-in user (`RATE_LIMIT_PER_USER`, default 300 requests a minute). The per-address limit (`RATE_LIMIT_PER_ADDRESS`, default 6000) only stops floods, so a whole campus on one Wi-Fi address is fine. Sign-in attempts are limited per account (10 per 15 minutes).
+- Judge throughput: `JUDGE_CONCURRENCY` submissions at once per worker (default: CPU cores minus one, at most 4) and `JUDGE_QUEUE_LIMIT` waiting submissions (default 100). On a 2-core machine one worker judged about 4 to 6 full submissions a minute in testing; plan capacity and load-test before a large event.
 
 ## Known limits
 

@@ -38,7 +38,7 @@ npm run dev --workspace frontend -- --host 127.0.0.1 --strictPort
 - Wrong answers, errors, sample runs, unrelated practice submissions and infrastructure failures earn no battle points.
 - The API rejects submissions before the start, after the deadline, from non-members or for a different question.
 - An on-time submission is still judged after the deadline. The result stays provisional until outstanding jobs finish.
-- The local queue admits at most three active submissions per player and eight overall. A busy queue returns a message asking the player to wait.
+- The queue admits at most three active submissions per player and `JUDGE_QUEUE_LIMIT` overall (default 100). A busy queue returns a message asking the player to wait.
 - Room membership and scores persist in PostgreSQL. Other players' source code and private test inputs/outputs are never included in the room response.
 
 ## Remote testing and hosting

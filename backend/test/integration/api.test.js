@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createApp } from '../../src/app.js';
 import { initialize, query, transaction, pool } from '../../src/db.js';
+import { loadCatalog } from '../../../problems/catalog.js';
 
 test('accounts, owned jobs, real judging, persistent progress and community writes', { timeout: 180000 }, async (t) => {
   await initialize();
@@ -56,7 +57,8 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
   assert.equal(roadmap.length,15);
   for (const id of ['p-trees','p-graphs','p-dp']) assert.ok(roadmap.some((p)=>p.id===id && p.total===0));
   const available=await call('/problems',token);
-  assert.equal(available.length,76);
+  const catalog=await loadCatalog();
+  assert.equal(available.length,catalog.packages.length+catalog.drafts.length);
   const draft=available.find((p)=>p.id==='q1');
   assert.equal(draft.source,'DRAFT');
   assert.equal(draft.samples.length,2);
@@ -87,7 +89,7 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
   const draftRun=await submit(draftCode,'SAMPLES',token,'PYTHON',draft.id);
   assert.equal(draftRun.verdict,'ACCEPTED'); assert.equal(draftRun.language,'PYTHON');
   assert.equal((await call('/stats',token)).solved,0);
-  assert.equal((await call('/stats',token)).totalProblems,1);
+  assert.equal((await call('/stats',token)).totalProblems,catalog.packages.length);
   assert.equal((await call('/submissions',token)).length,0);
   const sample=await submit(code,'SAMPLES'); assert.equal(sample.verdict,'ACCEPTED');
   assert.equal(sample.language,'JAVA');

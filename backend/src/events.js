@@ -184,9 +184,9 @@ eventRoutes.get('/:id/problems/:problemId', requireUser, async (req, res) => {
   if (!canSeeProblems(e, req.user, reg)) fail(403, e.clock.state === 'SCHEDULED' ? 'Questions open when the contest starts.' : 'Only approved participants can open the questions.');
   const { rowCount } = await query('SELECT 1 FROM event_problems WHERE event_id=$1 AND problem_id=$2', [e.id, req.params.problemId]);
   if (!rowCount) fail(404, 'That question is not part of this event.');
-  const problem = (await data.problems(req.user.id)).find((p) => p.id === req.params.problemId);
+  const problem = await data.problem(req.user.id, req.params.problemId, { includeLocked: true });
   // No hints during contests: everyone gets the same statement and samples.
-  res.json({ ...problem, hints: [], hintsRevealed: 0 });
+  res.json({ ...problem, hints: [], hintCount: 0, hintsRevealed: 0 });
 });
 
 eventRoutes.get('/:id/submissions', requireUser, async (req, res) => {
@@ -197,6 +197,24 @@ eventRoutes.get('/:id/submissions', requireUser, async (req, res) => {
 });
 
 // ---- Organizer console ----
+
+// Cancel an event that has not started. This also releases its questions back to practice.
+eventRoutes.delete('/:id', requireUser, async (req, res) => {
+  await transaction(async (db) => {
+    const e = await load(db, req.params.id, true);
+    requireOrganizer(e, req.user);
+    if (e.clock.state !== 'SCHEDULED') fail(409, 'Only events that have not started can be cancelled.');
+    const { rows: people } = await db.query("SELECT user_id FROM registrations WHERE event_id=$1 AND status IN ('PENDING','APPROVED')", [e.id]);
+    await db.query("DELETE FROM notifications WHERE data->>'eventId'=$1", [e.id]);
+    for (const { user_id } of people) {
+      await db.query(`INSERT INTO notifications(id,user_id,data) SELECT $1,u.id,$2 FROM users u WHERE u.id=$3 AND (u.preferences->>'notifyEvents')::boolean`,
+        [randomUUID(), { kind: 'EVENT', title: 'An event was cancelled', body: e.data.title, href: '/events' }, user_id]);
+    }
+    await db.query('DELETE FROM registrations WHERE event_id=$1', [e.id]);
+    await db.query('DELETE FROM events WHERE id=$1', [e.id]);
+  });
+  res.status(204).end();
+});
 
 eventRoutes.put('/:id/config', requireUser, async (req, res) => {
   const input = z.object({ problems: problemList.min(1).optional(), freezeMin: z.number().int().min(0).max(240).optional(), requireApproval: z.boolean().optional() }).parse(req.body);

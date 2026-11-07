@@ -11,6 +11,7 @@ import { command } from '../../../judge/src/sandbox.js';
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('four-player private battles, isolated scores, deadlines, queue limits and worker recovery', { timeout: 240000 }, async (t) => {
+  process.env.JUDGE_QUEUE_LIMIT = '8'; // exercise the global cap with a small value
   await initialize();
   const server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');

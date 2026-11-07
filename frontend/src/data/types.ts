@@ -57,7 +57,10 @@ export interface Problem {
   memoryLimitMb: number;
   statementMd: string;
   samples: TestCase[];
+  /** only the hints you have revealed; the server never sends the rest */
   hints: string[];
+  /** how many hints exist in total */
+  hintCount?: number;
   hintsRevealed?: number;
   xp: number;
   source: ProblemSource;

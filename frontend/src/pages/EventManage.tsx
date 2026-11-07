@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { DownloadSimpleIcon, PauseIcon, PlayIcon, ProjectorScreenIcon, SealCheckIcon, StopIcon } from "@phosphor-icons/react";
 import { Page, PageHeader } from "@/components/layout/AppShell";
 import { Button, ButtonLink, EmptyState, ErrorState, Input, Modal, Panel, Skeleton, Tabs, VerdictLabel } from "@/components/ui";
@@ -18,6 +18,7 @@ const statusTone: Record<RegistrationStatus, string> = {
 
 export function EventManage() {
   const { id = "" } = useParams();
+  const navigate = useNavigate();
   const { event, setEvent, standings, error, refresh } = useEvent(id);
   const [participants, setParticipants] = useState<EventParticipant[] | null>(null);
   const [tab, setTab] = useState<"participants" | "standings" | "setup">("participants");
@@ -73,6 +74,7 @@ export function EventManage() {
           </div>
           {contest.freezeStartSec !== null && <p className={cn("text-[13px]", clock.frozen ? "text-warn" : "text-muted")}>{clock.frozen ? "Leaderboard frozen for participants" : `Freezes at ${clockTime(contest.freezeStartSec)}`}</p>}
           <div className="ml-auto flex flex-wrap gap-2">
+            {state === "SCHEDULED" && <Button variant="danger" loading={busy === "cancel"} onClick={() => setConfirm({ title: "Cancel this event?", body: "The event and its registrations are deleted, registrants are notified, and its questions go back to practice. This cannot be undone.", danger: true, action: async () => { setBusy("cancel"); try { await api.cancelEvent(id); navigate("/events"); } catch (err) { setActionError(err instanceof Error ? err.message : "Could not cancel the event."); setBusy(""); } } })}>Cancel event</Button>}
             {state === "SCHEDULED" && <Button icon={<PlayIcon size={14} weight="fill" />} loading={busy === "start"} disabled={!approvedCount} onClick={() => setConfirm({ title: "Start the contest?", body: `${approvedCount} approved participants get the questions immediately. Questions and rules lock, and registration closes.`, action: () => act("start") })}>Start contest</Button>}
             {state === "LIVE" && <Button variant="secondary" icon={<PauseIcon size={14} weight="fill" />} loading={busy === "pause"} onClick={() => void act("pause")}>Pause</Button>}
             {state === "PAUSED" && <Button icon={<PlayIcon size={14} weight="fill" />} loading={busy === "resume"} onClick={() => void act("resume")}>Resume</Button>}
