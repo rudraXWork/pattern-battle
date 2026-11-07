@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { loadCatalog } from '../../problems/catalog.js';
 
 export const databaseUrl = process.env.DATABASE_URL ?? 'postgres://pattern_battle:pattern_battle_local@127.0.0.1:5433/pattern_battle';
@@ -22,11 +22,13 @@ export async function transaction(fn) {
 }
 
 export async function initialize() {
-  const sql = await readFile(new URL('../sql/001-initial.sql', import.meta.url), 'utf8');
+  const dir = new URL('../sql/', import.meta.url);
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
+  const sql = await Promise.all(files.map((f) => readFile(new URL(f, dir), 'utf8')));
   const catalog = await loadCatalog();
   await transaction(async (db) => {
     await db.query('SELECT pg_advisory_xact_lock(7284101)');
-    await db.query(sql);
+    for (const migration of sql) await db.query(migration);
     for (const pattern of catalog.patterns) {
       await db.query('INSERT INTO patterns(id,data) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET data=excluded.data', [pattern.id, pattern]);
     }

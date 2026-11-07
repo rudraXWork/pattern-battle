@@ -85,6 +85,7 @@ export interface Submission {
   problemTitle: string;
   language: Language;
   sourceCode: string;
+  battleId?: string | null;
   verdict: Verdict;
   testsPassed: number;
   totalTests: number;
@@ -146,6 +147,8 @@ export interface BattlePlayer {
   solvedCount: number;
   score: number;
   lastVerdict?: Verdict;
+  elapsedSec: number | null;
+  hintsRevealed?: number;
 }
 
 export interface Battle {
@@ -160,6 +163,11 @@ export interface Battle {
   durationMin: number;
   startsInSec?: number;
   remainingSec?: number;
+  serverNow: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  pendingSubmissions: number;
+  winnerIds: string[];
   players: BattlePlayer[];
   problems: { id: string; title: string; difficulty: Difficulty }[];
 }

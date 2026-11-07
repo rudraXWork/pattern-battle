@@ -56,6 +56,8 @@ export function JudgePanel({
   onSourceChange,
   onSubmitted,
   compact = false,
+  battleId,
+  disabled = false,
 }: {
   problem: Problem;
   language: Language;
@@ -64,6 +66,8 @@ export function JudgePanel({
   onSourceChange: (next: string) => void;
   onSubmitted?: (submission: Submission) => void;
   compact?: boolean;
+  battleId?: string;
+  disabled?: boolean;
 }) {
   const { preferences } = useAppState();
   const [stage, setStage] = useState<Verdict | null>(null);
@@ -73,14 +77,15 @@ export function JudgePanel({
   const [samples, setSamples] = useState(false);
 
   async function submit(mode: "SAMPLES" | "SUBMIT" = "SUBMIT") {
+    if (disabled) return;
     setRunning(true);
     setResult(null);
     setError("");
     setSamples(mode === "SAMPLES");
     try {
-      const submission = await api.submit(problem.id, source, language, setStage, mode);
+      const submission = await api.submit(problem.id, source, language, setStage, mode, battleId);
       setResult(submission);
-      if (mode === "SUBMIT") onSubmitted?.(submission);
+      if (mode === "SUBMIT" || battleId) onSubmitted?.(submission);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not submit code."); }
     finally { setStage(null); setRunning(false); }
   }
@@ -130,10 +135,10 @@ export function JudgePanel({
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3">
         <span className="num text-[11.5px] text-muted">{problem.source === "DRAFT" ? "Draft · sample checks only" : "stdin / stdout"} &middot; {languages[language].label}</span>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" icon={<PlayIcon size={13} />} disabled={running} onClick={() => void submit("SAMPLES")}>
+          <Button variant="secondary" size="sm" icon={<PlayIcon size={13} />} disabled={running || disabled} onClick={() => void submit("SAMPLES")}>
             Run samples
           </Button>
-          {problem.source !== "DRAFT" && <Button size="sm" onClick={() => void submit()} loading={running}>Submit</Button>}
+          {problem.source !== "DRAFT" && <Button size="sm" onClick={() => void submit()} disabled={disabled} loading={running}>Submit</Button>}
         </div>
       </div>
 

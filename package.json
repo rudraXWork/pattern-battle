@@ -10,7 +10,7 @@
     "setup:local": "docker compose up -d --wait db && docker build -t pattern-battle-runner:local judge/sandbox",
     "build": "npm run build --workspace frontend",
     "test": "node --env-file-if-exists=.env --test backend/test/*.test.js judge/test/*.test.js",
-    "test:integration": "node --env-file-if-exists=.env --test backend/test/integration/*.test.js",
+    "test:integration": "node --env-file-if-exists=.env --test --test-concurrency=1 backend/test/integration/*.test.js",
     "lint": "npm run lint --workspace frontend"
   },
   "engines": { "node": ">=22.12" }

@@ -40,9 +40,11 @@ function flags(name, memory, executable = false) {
   return ['--name', name, '--network', 'none', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--user', '10001:10001', '--cpus', '1', '--memory', `${memory}m`, '--memory-swap', `${memory}m`, '--pids-limit', '64', '--ulimit', 'nofile=128:128', '--ulimit', 'fsize=1048576:1048576', '--tmpfs', `/workspace:rw,${executable ? 'exec' : 'noexec'},nosuid,size=64m,uid=10001,gid=10001,mode=0700`, '--tmpfs', '/tmp:rw,noexec,nosuid,size=16m,uid=10001,gid=10001,mode=0700'];
 }
 
-async function container(memory, executable = false) {
+async function container(memory, executable = false, owner) {
   const name = `pattern-battle-sandbox-${randomUUID()}`;
-  const res = await command(['run', '-d', ...flags(name, memory, executable), image]);
+  const labels = owner ? ['--label', `pattern-battle-worker=${owner}`] : [];
+  // The lifetime also bounds orphaned containers if the worker process is killed.
+  const res = await command(['run', '--rm', '-d', ...flags(name, memory, executable), ...labels, image, 'sleep', '120']);
   if (res.code !== 0 || res.timedOut || res.overflow) {
     await remove(name);
     throw new Error('Could not start a sandbox container.');
@@ -54,21 +56,21 @@ async function remove(name) {
   if (name) await command(['rm', '-f', name], '', 10000).catch(() => {});
 }
 
-export async function judge(source, tests, { timeLimitMs = 2000, memoryLimitMb = 128, language = 'JAVA' } = {}) {
+export async function judge(source, tests, { timeLimitMs = 2000, memoryLimitMb = 128, language = 'JAVA', owner } = {}) {
   let compiler, runner;
   const results = [];
   const base = { testsPassed: 0, totalTests: tests.length, executionTimeMs: 0, memoryKb: null, results };
   const program = programs[language];
   if (!program) throw new Error(`Unsupported language: ${language}`);
   try {
-    compiler = await container(language === 'CPP' ? 512 : 256);
+    compiler = await container(language === 'CPP' ? 512 : 256, false, owner);
     const compile = await command(['exec','-i',compiler,'sh','-c',`cat > /workspace/${program.file} && ${program.compile}`], source, language === 'CPP' ? 30000 : 15000);
     if (compile.timedOut || compile.overflow || compile.code !== 0) return { ...base, verdict: 'COMPILATION_ERROR', compileError: compile.stderr.slice(0,8192) || 'Compilation exceeded its time or output limit.' };
     const archive = await command(['exec', compiler, 'tar', '-cf', '-', '-C', '/workspace', '.'], '', 10000, 8 * 1024 * 1024);
     if (archive.code !== 0 || archive.overflow || archive.timedOut) throw new Error('Could not collect compiled classes.');
     await remove(compiler); compiler = null;
     for (const [i, test] of tests.entries()) {
-      runner = await container(memoryLimitMb, language === 'CPP');
+      runner = await container(memoryLimitMb, language === 'CPP', owner);
       const copy = await command(['exec','-i',runner,'tar','--no-same-owner','-xf','-','-C','/workspace'], archive.stdout);
       if (copy.code !== 0 || copy.timedOut) throw new Error(`Could not prepare the runtime: ${copy.stderr}`);
       const start = performance.now();

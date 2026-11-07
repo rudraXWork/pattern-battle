@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { query, transaction } from './db.js';
 import { authenticate, requireUser, requireMember, hashPassword, checkPassword, sessionFor, identity, guest } from './auth.js';
 import * as data from './data.js';
+import { battleRoutes, checkBattleSubmission } from './battles.js';
 
 export function createApp() {
   const app = express();
@@ -13,7 +14,7 @@ export function createApp() {
   app.use('/api', rateLimit({ windowMs: 60000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many requests. Try again in a minute.' } }));
   app.get('/api/health', async (req, res) => {
     const { rows: [row] } = await query("SELECT EXISTS(SELECT 1 FROM judge_workers WHERE heartbeat_at>now()-interval '15 seconds') AS ready");
-    res.json({ database: 'ready', judge: row.ready ? 'ready' : 'offline', languages: ['JAVA', 'PYTHON', 'CPP'], battles: false });
+    res.json({ database: 'ready', judge: row.ready ? 'ready' : 'offline', languages: ['JAVA', 'PYTHON', 'CPP'], battles: true });
   });
   const authLimit = rateLimit({ windowMs: 900000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false, message: { message: 'Too many sign-in attempts. Try again later.' } });
   const loginSchema = z.object({ email: z.email().max(254).transform((s) => s.toLowerCase()), password: z.string().min(1).max(128) });
@@ -67,18 +68,29 @@ export function createApp() {
     res.json(row);
   });
   app.post('/api/submissions', requireUser, async (req, res) => {
-    const input = z.object({ problemId: z.string().min(1).max(100), sourceCode: z.string().min(1).max(65536), language: z.enum(['JAVA', 'PYTHON', 'CPP']), mode: z.enum(['SAMPLES','SUBMIT']).default('SUBMIT') }).parse(req.body);
+    const input = z.object({ problemId: z.string().min(1).max(100), sourceCode: z.string().min(1).max(65536), language: z.enum(['JAVA', 'PYTHON', 'CPP']), mode: z.enum(['SAMPLES','SUBMIT']).default('SUBMIT'), battleId: z.uuid().optional() }).parse(req.body);
     const { rows: [problem] } = await query('SELECT data FROM problems WHERE id=$1', [input.problemId]);
     if (!problem) return res.status(404).json({ message: 'This problem is not available.' });
     if (problem.data.source === 'DRAFT' && input.mode !== 'SAMPLES') return res.status(422).json({ message: 'Draft questions support sample runs only until their hidden tests are reviewed.' });
     const { rows: [ready] } = await query("SELECT EXISTS(SELECT 1 FROM judge_workers WHERE heartbeat_at>now()-interval '15 seconds') AS ready");
     if (!ready.ready) return res.status(503).json({ message: 'The judge is offline. Start the local worker and try again.' });
     const job = await transaction(async (db) => {
+      // Serialize admissions so simultaneous players cannot overflow the local queue.
+      await db.query('SELECT pg_advisory_xact_lock(7284102)');
+      if (input.battleId) await checkBattleSubmission(db, input.battleId, req.user, input.problemId);
       await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [req.user.id]);
       const { rows: [count] } = await db.query("SELECT count(*)::int AS n FROM submissions WHERE user_id=$1 AND verdict IN ('PENDING','RUNNING')", [req.user.id]);
       if (count.n >= 3) throw Object.assign(new Error('Wait for your queued submissions to finish.'), { status: 429 });
+      const { rows: [queued] } = await db.query("SELECT count(*)::int AS n FROM submissions WHERE verdict IN ('PENDING','RUNNING')");
+      if (queued.n >= 8) throw Object.assign(new Error('The local judge queue is full. Wait for a result before trying again.'), { status: 429 });
       const id = randomUUID();
-      const { rows: [row] } = await db.query('INSERT INTO submissions(id,user_id,problem_id,source_code,language,mode) VALUES($1,$2,$3,$4,$5,$6) RETURNING *, (SELECT data->>\'title\' FROM problems WHERE id=$3) AS title', [id, req.user.id, input.problemId, input.sourceCode, input.language, input.mode]);
+      const { rows: [row] } = await db.query(`WITH t AS MATERIALIZED (SELECT clock_timestamp() AS submitted_at)
+        INSERT INTO submissions(id,user_id,problem_id,source_code,language,mode,battle_id,created_at)
+        SELECT $1,$2,$3,$4,$5,$6,$7::uuid,t.submitted_at FROM t
+        WHERE $7::uuid IS NULL OR EXISTS(SELECT 1 FROM battles b WHERE b.id=$7 AND b.finished_at IS NULL
+          AND t.submitted_at>=b.starts_at AND t.submitted_at<b.ends_at)
+        RETURNING *, (SELECT data->>'title' FROM problems WHERE id=$3) AS title`, [id, req.user.id, input.problemId, input.sourceCode, input.language, input.mode, input.battleId ?? null]);
+      if (!row) throw Object.assign(new Error('This battle has finished.'), { status: 409 });
       return data.submission(row);
     });
     res.status(202).json(job);
@@ -194,8 +206,7 @@ export function createApp() {
     if (!user) return res.status(404).json({message:'Profile not found.'});
     res.json(data.profile(user));
   });
-  app.get('/api/battles', (req, res) => res.json([]));
-  app.use('/api/battles', (req, res) => res.status(501).json({ message: 'Friend battles will follow the local practice milestone.' }));
+  app.use('/api/battles', battleRoutes);
   app.use('/api', (req, res) => res.status(404).json({ message: 'Endpoint not found.' }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);

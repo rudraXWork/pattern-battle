@@ -20,7 +20,12 @@ process.on('SIGTERM', () => { stopping = true; });
 console.log('Judge ready for Java, Python, and C++. Waiting for submissions.');
 try {
   while (!stopping) {
-    await query("UPDATE submissions SET verdict='JUDGE_ERROR',finished_at=now(),result=$1 WHERE verdict='RUNNING' AND claimed_at<now()-interval '2 minutes'", [{ runtimeError: 'The worker stopped while judging. Please resubmit.' }]);
+    const { rows: abandoned } = await query("UPDATE submissions s SET verdict='JUDGE_ERROR',finished_at=now(),result=$1 WHERE verdict='RUNNING' AND NOT EXISTS(SELECT 1 FROM judge_workers w WHERE w.id=s.worker_id AND w.heartbeat_at>now()-interval '15 seconds') RETURNING worker_id", [{ runtimeError: 'The worker stopped while judging. Please resubmit.' }]);
+    for (const owner of new Set(abandoned.map((r) => r.worker_id).filter(Boolean))) {
+      const found = await command(['ps', '-aq', '--filter', `label=pattern-battle-worker=${owner}`]);
+      const containers = found.stdout.toString().trim().split(/\s+/).filter((s) => /^[a-f0-9]{12,64}$/.test(s));
+      if (containers.length) await command(['rm', '-f', ...containers]);
+    }
     const job = await transaction(async (db) => {
       const { rows: [row] } = await db.query("SELECT s.*,p.data FROM submissions s JOIN problems p ON p.id=s.problem_id WHERE s.verdict='PENDING' ORDER BY s.created_at FOR UPDATE OF s SKIP LOCKED LIMIT 1");
       if (!row) return null;
@@ -31,13 +36,25 @@ try {
     const samples = job.data.samples.map((t) => ({ ...t, hidden: false }));
     // Paths come from the vetted problem package, never from submitted code.
     const path = problemPaths.get(job.problem_id);
-    const hidden = job.mode === 'SUBMIT' ? JSON.parse(await readFile(new URL(`../../problems/${path}/tests/hidden.json`, import.meta.url), 'utf8')).map((t) => ({ ...t, hidden: true })) : [];
-    const result = await judge(job.source_code, [...samples, ...hidden], { ...job.data, language: job.language });
+    let result;
+    try {
+      const hidden = job.mode === 'SUBMIT' ? JSON.parse(await readFile(new URL(`../../problems/${path}/tests/hidden.json`, import.meta.url), 'utf8')).map((t) => ({ ...t, hidden: true })) : [];
+      result = await judge(job.source_code, [...samples, ...hidden], { ...job.data, language: job.language, owner: id });
+    } catch (err) {
+      console.error('Could not prepare submission:', err.message);
+      result = { verdict: 'JUDGE_ERROR', runtimeError: 'This question could not be loaded. Please contact the room host.' };
+    }
     await transaction(async (db) => {
+      if (job.battle_id) await db.query('SELECT id FROM battles WHERE id=$1 FOR UPDATE', [job.battle_id]);
       const { rowCount } = await db.query("UPDATE submissions SET verdict=$2,result=$3,finished_at=now() WHERE id=$1 AND verdict='RUNNING' AND worker_id=$4", [job.id,result.verdict,result,id]);
       if (!rowCount) return;
       if (result.verdict === 'ACCEPTED' && job.mode === 'SUBMIT') {
         await db.query('INSERT INTO solved(user_id,problem_id,submission_id) SELECT id,$2,$3 FROM users WHERE id=$1 AND NOT guest ON CONFLICT DO NOTHING', [job.user_id, job.problem_id, job.id]);
+      }
+      if (job.battle_id) {
+        await db.query(`UPDATE battles b SET finished_at=clock_timestamp() WHERE b.id=$1 AND b.finished_at IS NULL
+          AND NOT EXISTS(SELECT 1 FROM battle_players bp WHERE bp.battle_id=b.id AND NOT EXISTS(
+            SELECT 1 FROM submissions s WHERE s.battle_id=b.id AND s.user_id=bp.user_id AND s.mode='SUBMIT' AND s.verdict='ACCEPTED'))`, [job.battle_id]);
       }
       await db.query('INSERT INTO notifications(id,user_id,data) VALUES($1,$2,$3)', [randomUUID(),job.user_id,{ kind: 'VERDICT', title: `${result.verdict.replaceAll('_',' ')}: ${job.data.title}`, body: `${result.testsPassed}/${result.totalTests} tests passed`, href: `/questions/${job.problem_id}` }]);
     });

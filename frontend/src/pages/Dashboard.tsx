@@ -251,7 +251,7 @@ export function Dashboard() {
             </div>
           ) : (
             <div className="p-4">
-              <p className="text-sm text-muted">Friend battles will follow the local practice milestone.</p>
+              <p className="text-sm text-muted">Create a private room and challenge a friend in Battlegrounds.</p>
             </div>
           )}
         </Panel>

@@ -23,7 +23,7 @@ export async function patterns(userId) {
 }
 
 export function submission(row) {
-  return { id: row.id, problemId: row.problem_id, problemTitle: row.title, language: row.language, sourceCode: row.source_code, mode: row.mode, verdict: row.verdict, testsPassed: 0, totalTests: 0, executionTimeMs: 0, memoryKb: null, createdAt: row.created_at.toISOString(), ...row.result };
+  return { id: row.id, problemId: row.problem_id, problemTitle: row.title, language: row.language, sourceCode: row.source_code, battleId: row.battle_id ?? null, mode: row.mode, verdict: row.verdict, testsPassed: 0, totalTests: 0, executionTimeMs: 0, memoryKb: null, createdAt: row.created_at.toISOString(), ...row.result };
 }
 
 export const profile = (user) => ({ ...user.profile, username: user.username, displayName: user.display_name });

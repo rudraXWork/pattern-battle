@@ -76,7 +76,7 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
     const deadline=Date.now()+60000;
     while (['PENDING','RUNNING'].includes(job.verdict)) {
       assert.ok(Date.now()<deadline,'submission timed out');
-      await new Promise((r)=>setTimeout(r,200));
+      await new Promise((r)=>setTimeout(r,750));
       job=await call(`/submissions/${job.id}`,owner);
     }
     return job;

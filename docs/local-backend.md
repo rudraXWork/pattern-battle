@@ -30,7 +30,7 @@ The API never launches user code or has a Docker execution route. The separate w
 - Preparation: 256 MiB container memory for Java/Python, 512 MiB for C++; 128 MiB Java compiler heap; 15 seconds for Java/Python and 30 seconds for C++
 - Runtime: each problem's container memory limit (at least 128 MiB) and its time limit per case. Java gets half the container limit as heap. The current question uses 128 MiB, a 64 MiB Java heap, and 2 seconds.
 - stdout/stderr combined: 64 KiB per invocation; diagnostics returned to the owner are capped at 8 KiB
-- Container removal after every test and after failures
+- Container removal after every test and after failures; a 120-second container lifetime bounds orphans if the worker is killed
 
 Whitespace-separated output tokens must match in order. Whitespace differences are ignored; numeric formatting is not otherwise rewritten. Stop at the first failing test. Samples plus hidden tests determine full acceptance for reviewed questions. The 75 draft questions allow sample-only runs in the same sandbox; the API rejects full submissions for them until private tests are reviewed. Sample-only runs never award progress. Failed infrastructure returns `JUDGE_ERROR` rather than incorrectly blaming the learner's program.
 
@@ -42,13 +42,23 @@ Limits need performance tests, not only small examples. The current 100,000-valu
 
 ## Queue and persistence
 
-Jobs are saved before the HTTP 202 response. Workers claim rows in a transaction using `FOR UPDATE SKIP LOCKED`. Heartbeats allow the API to reject new jobs with a useful 503 when no worker is online. A user may have at most three active jobs. Abandoned RUNNING jobs become an explicit infrastructure error after two minutes and can be resubmitted.
+Jobs are saved before the HTTP 202 response. Workers claim rows in a transaction using `FOR UPDATE SKIP LOCKED`. Heartbeats allow the API to reject new jobs with a useful 503 when no worker is online. A user may have at most three active jobs, with eight active jobs across the local judge. Admissions are serialized using a PostgreSQL advisory lock so concurrent requests cannot overfill the queue.
+
+When a worker has no heartbeat for 15 seconds, its RUNNING jobs become explicit infrastructure errors when a worker next checks the queue. Containers are labelled with the worker ID so the replacement worker can remove its abandoned containers. Preparation failures are saved as infrastructure errors without stopping the worker loop.
 
 Final results and solved progress are committed together. A unique `(user_id, problem_id)` key prevents duplicate solve credit. Stats and XP derive from saved solves and recorded hint usage. Guests have isolated sessions and submission history, but never enter `solved`. Another user cannot retrieve their source or verdict history. Samples and infrastructure failures do not enter practice accuracy.
 
 Authentication uses salted scrypt password hashes and random opaque bearer tokens. Only token hashes are stored in PostgreSQL. Logout revokes the current token; sessions expire after seven days. The frontend validates its token at startup and clears expired sessions. Validation, request-size limits, and local rate limits protect the endpoints.
 
-The initial SQL is idempotent and applied under a PostgreSQL advisory lock. Additional schema changes should be introduced as versioned migrations once the first schema is approved.
+The numbered SQL files in `backend/sql/` are idempotent and run in filename order under a PostgreSQL advisory lock. `002-battles.sql` adds rooms, players and submission room IDs without deleting practice data.
+
+## Private friend battles
+
+Rooms use the existing PostgreSQL queue and judge. A room has one graded question, two to four registered players, a five-second countdown and a 5–60 minute duration. Guests can still practice but cannot join rooms. The room code is required to join; only members can retrieve its state, question and their own submissions. Hosts cannot start until everyone is ready. Room mutations lock the room row so joins cannot race the four-player limit or the start action.
+
+The server owns start/end times and checks the deadline again inside the submission INSERT. Submissions admitted before the deadline count even if judging finishes afterward. Sample and practice runs do not score in a room. Each player receives at most one 100-point solve, minus 10 points per revealed room hint; repeated accepted submissions cannot multiply that score. Equal scores use the first accepted submission's admission time, measured to the second, with ties supported. Judge queue/processing time does not affect ranking.
+
+Rooms finish at the deadline or when every player has an accepted solution. Final winners wait for outstanding jobs to settle. Snapshots read players and pending counts in a repeatable-read transaction. Scoreboards contain verdicts and points but no source; post-match review returns only the viewer's own submissions. Clients poll every three seconds and restore their room from PostgreSQL after a refresh. This local milestone uses HTTP polling rather than adding a WebSocket service. See [friend-battles.md](friend-battles.md).
 
 ## Next phase
 
