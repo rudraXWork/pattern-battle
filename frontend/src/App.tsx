@@ -8,6 +8,7 @@ import { Questions } from "@/pages/Questions";
 import { Solve } from "@/pages/Solve";
 import { Battlegrounds, BattleRoom } from "@/pages/Battlegrounds";
 import { Events } from "@/pages/Events";
+import { Leaderboard } from "@/pages/Leaderboard";
 import { Doubts, DoubtThread } from "@/pages/Doubts";
 import { About } from "@/pages/About";
 import { Profile } from "@/pages/Profile";
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/questions/:id" element={<Solve />} />
         <Route path="/battlegrounds" element={<Battlegrounds />} />
         <Route path="/battlegrounds/:id" element={<BattleRoom />} />
+        <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/events" element={<Events />} />
         <Route path="/doubts" element={<Doubts />} />
         <Route path="/doubts/:id" element={<DoubtThread />} />

@@ -13,6 +13,7 @@ const primaryNav = [
   { to: "/roadmap", label: "Roadmap" },
   { to: "/questions", label: "Questions" },
   { to: "/battlegrounds", label: "Battlegrounds" },
+  { to: "/leaderboard", label: "Leaderboard" },
   { to: "/events", label: "Events" },
   { to: "/doubts", label: "Doubts" },
 ];

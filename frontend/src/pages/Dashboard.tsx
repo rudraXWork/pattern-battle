@@ -21,7 +21,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { api } from "@/data/api";
-import { relativeTime, thousands } from "@/lib/format";
+import { ratingLabel, relativeTime, thousands } from "@/lib/format";
 import type {
   Achievement,
   ActivityEntry,
@@ -109,9 +109,9 @@ export function Dashboard() {
               value={<span className="num">{stats.accuracy.toFixed(1)}%</span>}
             />
             <StatTile
-              label="Rank"
-              value={<span className="num">#{thousands(stats.rank)}</span>}
-              footer={`of ${thousands(stats.rankTotal)} · ${stats.reputation} rep`}
+              label="Battle rating"
+              value={<span className="num">{ratingLabel(stats.rating, stats.ratingProvisional)}</span>}
+              footer={stats.ratingRank ? `#${thousands(stats.ratingRank)} of ${thousands(stats.ratingRankTotal)} on the ladder` : "Play a ranked battle to join the ladder"}
               className="col-span-2 lg:col-span-1"
             />
           </>

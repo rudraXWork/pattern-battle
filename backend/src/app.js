@@ -6,6 +6,7 @@ import { query, transaction } from './db.js';
 import { authenticate, requireUser, requireMember, hashPassword, checkPassword, sessionFor, identity, guest } from './auth.js';
 import * as data from './data.js';
 import { battleRoutes, checkBattleSubmission } from './battles.js';
+import { leaderboardRoutes } from './leaderboard.js';
 
 export function createApp() {
   const app = express();
@@ -207,6 +208,7 @@ export function createApp() {
     res.json(data.profile(user));
   });
   app.use('/api/battles', battleRoutes);
+  app.use('/api', leaderboardRoutes);
   app.use('/api', (req, res) => res.status(404).json({ message: 'Endpoint not found.' }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);

@@ -111,6 +111,14 @@ export interface UserStats {
   reputation: number;
   rank: number;
   rankTotal: number;
+  /** Glicko-2 battle rating, rounded. Starts at 1500. */
+  rating: number;
+  /** true while the rating is still uncertain (shown as "1500?") */
+  ratingProvisional: boolean;
+  ratedGames: number;
+  /** position on the ranked ladder, 0 before the first ranked battle */
+  ratingRank: number;
+  ratingRankTotal: number;
   byDifficulty: Record<Difficulty, { solved: number; total: number }>;
   weakPatterns: { patternId: string; name: string; accuracy: number }[];
 }
@@ -149,6 +157,11 @@ export interface BattlePlayer {
   lastVerdict?: Verdict;
   elapsedSec: number | null;
   hintsRevealed?: number;
+  /** rating going into the room, or after it once the room is rated */
+  rating: number;
+  ratingProvisional: boolean;
+  /** set once a ranked room is rated */
+  ratingChange: number | null;
 }
 
 export interface Battle {
@@ -156,6 +169,10 @@ export interface Battle {
   code: string;
   hostId: string;
   state: BattleState;
+  /** ranked rooms move Glicko-2 ratings when they finish */
+  ranked: boolean;
+  /** ratings have been applied (or the room closed unrated because nobody solved) */
+  rated: boolean;
   patternId: string;
   patternName: string;
   difficulty: Difficulty | "MIXED";
@@ -170,6 +187,34 @@ export interface Battle {
   winnerIds: string[];
   players: BattlePlayer[];
   problems: { id: string; title: string; difficulty: Difficulty }[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  id: string;
+  name: string;
+  handle: string;
+  rating: number;
+  provisional: boolean;
+  ratedGames: number;
+}
+
+export interface Leaderboard {
+  players: LeaderboardEntry[];
+  total: number;
+  me: LeaderboardEntry | null;
+}
+
+export interface RatingChange {
+  battleId: string;
+  code: string;
+  problemTitle: string;
+  place: number;
+  players: number;
+  ratingBefore: number;
+  ratingAfter: number;
+  change: number;
+  at: string;
 }
 
 export type EventKind =
