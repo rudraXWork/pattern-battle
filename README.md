@@ -37,6 +37,8 @@ Open **Questions → Relay Pair Budget** for a graded question. **Run samples** 
 - Private battles for two to four signed-in players: room codes and invitation links, ready-up, shared countdown/timer, Java/Python/C++ submissions, server-calculated scores, personal hint penalties, and post-match review
 - Reconnecting restores rooms and personal drafts; scoreboards refresh every three seconds, and other players' source code stays private
 
+- Organizer-run contest events: question set, approval, pause/extend, leaderboard freeze, disqualification, confirm-then-publish results, CSV export and a projector podium reveal; see [docs/events.md](docs/events.md)
+
 Open **Battlegrounds** to create a room or join with a code. For a local two-player test, use a normal browser window and an incognito window with separate accounts. See [docs/friend-battles.md](docs/friend-battles.md) for the full test flow and scoring rules.
 
 Public/paid battles, social login, and cloud deployment are later work. Reports are stored for team review; an automated moderation service and timed event reminders are not implemented.

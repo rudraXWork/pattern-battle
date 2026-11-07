@@ -6,6 +6,7 @@ import { query, transaction } from './db.js';
 import { authenticate, requireUser, requireMember, hashPassword, checkPassword, sessionFor, identity, guest } from './auth.js';
 import * as data from './data.js';
 import { battleRoutes, checkBattleSubmission } from './battles.js';
+import { eventRoutes, checkEventSubmission } from './events.js';
 
 export function createApp() {
   const app = express();
@@ -68,7 +69,7 @@ export function createApp() {
     res.json(row);
   });
   app.post('/api/submissions', requireUser, async (req, res) => {
-    const input = z.object({ problemId: z.string().min(1).max(100), sourceCode: z.string().min(1).max(65536), language: z.enum(['JAVA', 'PYTHON', 'CPP']), mode: z.enum(['SAMPLES','SUBMIT']).default('SUBMIT'), battleId: z.uuid().optional() }).parse(req.body);
+    const input = z.object({ problemId: z.string().min(1).max(100), sourceCode: z.string().min(1).max(65536), language: z.enum(['JAVA', 'PYTHON', 'CPP']), mode: z.enum(['SAMPLES','SUBMIT']).default('SUBMIT'), battleId: z.uuid().optional(), eventId: z.uuid().optional() }).refine((v) => !(v.battleId && v.eventId), 'Submit to a battle or an event, not both.').parse(req.body);
     const { rows: [problem] } = await query('SELECT data FROM problems WHERE id=$1', [input.problemId]);
     if (!problem) return res.status(404).json({ message: 'This problem is not available.' });
     if (problem.data.source === 'DRAFT' && input.mode !== 'SAMPLES') return res.status(422).json({ message: 'Draft questions support sample runs only until their hidden tests are reviewed.' });
@@ -78,6 +79,7 @@ export function createApp() {
       // Serialize admissions so simultaneous players cannot overflow the local queue.
       await db.query('SELECT pg_advisory_xact_lock(7284102)');
       if (input.battleId) await checkBattleSubmission(db, input.battleId, req.user, input.problemId);
+      const eventSec = input.eventId ? await checkEventSubmission(db, input.eventId, req.user, input.problemId) : null;
       await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [req.user.id]);
       const { rows: [count] } = await db.query("SELECT count(*)::int AS n FROM submissions WHERE user_id=$1 AND verdict IN ('PENDING','RUNNING')", [req.user.id]);
       if (count.n >= 3) throw Object.assign(new Error('Wait for your queued submissions to finish.'), { status: 429 });
@@ -85,11 +87,11 @@ export function createApp() {
       if (queued.n >= 8) throw Object.assign(new Error('The local judge queue is full. Wait for a result before trying again.'), { status: 429 });
       const id = randomUUID();
       const { rows: [row] } = await db.query(`WITH t AS MATERIALIZED (SELECT clock_timestamp() AS submitted_at)
-        INSERT INTO submissions(id,user_id,problem_id,source_code,language,mode,battle_id,created_at)
-        SELECT $1,$2,$3,$4,$5,$6,$7::uuid,t.submitted_at FROM t
+        INSERT INTO submissions(id,user_id,problem_id,source_code,language,mode,battle_id,event_id,event_sec,created_at)
+        SELECT $1,$2,$3,$4,$5,$6,$7::uuid,$8::uuid,$9::int,t.submitted_at FROM t
         WHERE $7::uuid IS NULL OR EXISTS(SELECT 1 FROM battles b WHERE b.id=$7 AND b.finished_at IS NULL
           AND t.submitted_at>=b.starts_at AND t.submitted_at<b.ends_at)
-        RETURNING *, (SELECT data->>'title' FROM problems WHERE id=$3) AS title`, [id, req.user.id, input.problemId, input.sourceCode, input.language, input.mode, input.battleId ?? null]);
+        RETURNING *, (SELECT data->>'title' FROM problems WHERE id=$3) AS title`, [id, req.user.id, input.problemId, input.sourceCode, input.language, input.mode, input.battleId ?? null, input.eventId ?? null, eventSec]);
       if (!row) throw Object.assign(new Error('This battle has finished.'), { status: 409 });
       return data.submission(row);
     });
@@ -176,37 +178,13 @@ export function createApp() {
     await query('INSERT INTO reports(user_id,thread_id,reason) VALUES($1,$2,$3) ON CONFLICT(user_id,thread_id) DO UPDATE SET reason=excluded.reason', [req.user.id,req.params.id,reason]);
     res.status(201).json({ message: 'Report saved.' });
   });
-  app.post('/api/events', requireMember, async (req, res) => {
-    const input = z.object({ title: z.string().trim().min(4).max(120), kind: z.enum(['CONTEST','HACKATHON','WORKSHOP','DSA_SESSION','COMPANY_CHALLENGE','MEETUP']), host: z.object({ name: z.string().min(2).max(120), type: z.enum(['CLUB','COMPANY','COMMUNITY']), initials: z.string().max(4) }), startsAt: z.iso.datetime({ offset: true }).refine((s) => Date.parse(s)>Date.now(), 'Choose a future start time.'), durationMin: z.number().int().min(5).max(1440), seats: z.number().int().min(1).max(10000), summary: z.string().min(10).max(2000), tags: z.array(z.string().max(30)).max(10), prize: z.string().max(120).optional() }).parse(req.body);
-    const id = randomUUID();
-    await transaction(async (db) => {
-      await db.query('INSERT INTO events(id,user_id,data) VALUES($1,$2,$3)', [id, req.user.id, input]);
-      await db.query('INSERT INTO registrations(user_id,event_id) VALUES($1,$2)', [req.user.id, id]);
-    });
-    res.status(201).json((await data.events(req.user.id)).find((e) => e.id === id));
-  });
-  app.put('/api/events/:id/registration', requireMember, async (req, res) => {
-    z.uuid().parse(req.params.id);
-    const { registered } = z.object({ registered: z.boolean() }).parse(req.body);
-    await transaction(async (db) => {
-      const { rows: [event] } = await db.query('SELECT * FROM events WHERE id=$1 FOR UPDATE', [req.params.id]);
-      if (!event) throw Object.assign(new Error('Event not found.'), { status: 404 });
-      if (registered) {
-        const { rows: [count] } = await db.query('SELECT count(*)::int AS n FROM registrations WHERE event_id=$1 AND user_id<>$2', [event.id, req.user.id]);
-        if (count.n >= event.data.seats) throw Object.assign(new Error('This event is full.'), { status: 409 });
-        await db.query('INSERT INTO registrations(user_id,event_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [req.user.id, event.id]);
-      } else await db.query('DELETE FROM registrations WHERE event_id=$1 AND user_id=$2', [event.id, req.user.id]);
-      await db.query("DELETE FROM notifications WHERE user_id=$1 AND data->>'eventId'=$2", [req.user.id,event.id]);
-      if (registered && req.user.preferences.notifyEvents) await db.query('INSERT INTO notifications(id,user_id,data) VALUES($1,$2,$3)', [randomUUID(),req.user.id,{kind:'EVENT',title:'You are registered',body:event.data.title,href:'/events',eventId:event.id}]);
-    });
-    res.json((await data.events(req.user.id)).find((e) => e.id === req.params.id));
-  });
   app.get('/api/users/:username', async (req,res) => {
     const { rows: [user] } = await query("SELECT * FROM users WHERE username=$1 AND NOT guest AND (preferences->>'publicProfile')::boolean", [req.params.username]);
     if (!user) return res.status(404).json({message:'Profile not found.'});
     res.json(data.profile(user));
   });
   app.use('/api/battles', battleRoutes);
+  app.use('/api/events', eventRoutes);
   app.use('/api', (req, res) => res.status(404).json({ message: 'Endpoint not found.' }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);

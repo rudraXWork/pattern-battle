@@ -8,6 +8,9 @@ import { Questions } from "@/pages/Questions";
 import { Solve } from "@/pages/Solve";
 import { Battlegrounds, BattleRoom } from "@/pages/Battlegrounds";
 import { Events } from "@/pages/Events";
+import { EventDetail } from "@/pages/EventDetail";
+import { EventManage } from "@/pages/EventManage";
+import { EventProjector } from "@/pages/EventProjector";
 import { Doubts, DoubtThread } from "@/pages/Doubts";
 import { About } from "@/pages/About";
 import { Profile } from "@/pages/Profile";
@@ -18,6 +21,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      {/* Full-screen venue display, outside the app chrome. */}
+      <Route path="/events/:id/projector" element={<RequireAuth><EventProjector /></RequireAuth>} />
 
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
@@ -28,6 +33,8 @@ export default function App() {
         <Route path="/battlegrounds" element={<Battlegrounds />} />
         <Route path="/battlegrounds/:id" element={<BattleRoom />} />
         <Route path="/events" element={<Events />} />
+        <Route path="/events/:id" element={<EventDetail />} />
+        <Route path="/events/:id/manage" element={<EventManage />} />
         <Route path="/doubts" element={<Doubts />} />
         <Route path="/doubts/:id" element={<DoubtThread />} />
         <Route path="/about" element={<About />} />

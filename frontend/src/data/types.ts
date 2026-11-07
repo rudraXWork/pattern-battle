@@ -86,6 +86,7 @@ export interface Submission {
   language: Language;
   sourceCode: string;
   battleId?: string | null;
+  eventId?: string | null;
   verdict: Verdict;
   testsPassed: number;
   totalTests: number;
@@ -193,6 +194,96 @@ export interface OrgEvent {
   prize?: string;
   summary: string;
   tags: string[];
+  registrationStatus?: RegistrationStatus | null;
+  isOrganizer?: boolean;
+  /** set when the event runs a coding contest */
+  contestState?: ContestState | null;
+  problemCount?: number;
+}
+
+export type RegistrationStatus = "PENDING" | "APPROVED" | "REMOVED" | "DISQUALIFIED";
+export type ContestState = "SCHEDULED" | "LIVE" | "PAUSED" | "ENDED" | "CONFIRMED" | "PUBLISHED";
+
+export interface EventProblem {
+  id: string;
+  title: string;
+  difficulty: Difficulty;
+  points: number;
+}
+
+export interface Contest {
+  state: ContestState;
+  elapsedSec: number;
+  totalSec: number;
+  remainingSec: number;
+  /** contest second at which the leaderboard freezes, null without a freeze */
+  freezeStartSec: number | null;
+  frozen: boolean;
+  endsAt: string | null;
+  serverNow: string;
+  freezeMin: number;
+  requireApproval: boolean;
+  extraMin: number;
+  startedAt: string | null;
+  confirmedAt: string | null;
+  publishedAt: string | null;
+  problemCount: number;
+  /** empty until you are allowed to see the questions */
+  problems: EventProblem[];
+}
+
+export interface EventDetail extends OrgEvent {
+  registrationReason: string | null;
+  contest: Contest | null;
+}
+
+export interface StandingCell {
+  problemId: string;
+  solvedSec: number | null;
+  attempts: number;
+  pending: number;
+  /** submissions hidden by the leaderboard freeze */
+  frozen: number;
+}
+
+export interface StandingRow {
+  id: string;
+  name: string;
+  handle: string;
+  college: string;
+  status: RegistrationStatus;
+  /** organizer only */
+  reason?: string | null;
+  rank: number | null;
+  score: number;
+  solved: number;
+  lastSolveSec: number | null;
+  disqualified: boolean;
+  isYou?: boolean;
+  cells: StandingCell[];
+}
+
+export interface EventStandings {
+  problems: { id: string; title: string; points: number }[];
+  rows: StandingRow[];
+  frozen: boolean;
+  final: boolean;
+  winners: string[];
+}
+
+export interface EventParticipant {
+  id: string;
+  name: string;
+  handle: string;
+  college: string;
+  status: RegistrationStatus;
+  reason: string | null;
+  registeredAt: string;
+  rank: number | null;
+  score: number;
+  solved: number;
+  lastSolveSec: number | null;
+  cells: StandingCell[];
 }
 
 export type NotificationKind =

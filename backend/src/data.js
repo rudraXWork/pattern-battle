@@ -1,4 +1,5 @@
 import { query } from './db.js';
+import { clock } from './contest.js';
 
 export async function problems(userId = null) {
   const { rows } = await query(`SELECT p.data,
@@ -23,7 +24,7 @@ export async function patterns(userId) {
 }
 
 export function submission(row) {
-  return { id: row.id, problemId: row.problem_id, problemTitle: row.title, language: row.language, sourceCode: row.source_code, battleId: row.battle_id ?? null, mode: row.mode, verdict: row.verdict, testsPassed: 0, totalTests: 0, executionTimeMs: 0, memoryKb: null, createdAt: row.created_at.toISOString(), ...row.result };
+  return { id: row.id, problemId: row.problem_id, problemTitle: row.title, language: row.language, sourceCode: row.source_code, battleId: row.battle_id ?? null, eventId: row.event_id ?? null, mode: row.mode, verdict: row.verdict, testsPassed: 0, totalTests: 0, executionTimeMs: 0, memoryKb: null, createdAt: row.created_at.toISOString(), ...row.result };
 }
 
 export const profile = (user) => ({ ...user.profile, username: user.username, displayName: user.display_name });
@@ -56,8 +57,14 @@ export async function threads(userId = null) {
 }
 
 export async function events(userId) {
-  const { rows } = await query(`SELECT e.id,e.data,(SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id) AS seats,EXISTS(SELECT 1 FROM registrations r WHERE r.event_id=e.id AND r.user_id=$1) AS registered FROM events e ORDER BY e.data->>'startsAt'`, [userId ?? null]);
-  return rows.map((r) => ({ ...r.data, id: r.id, seatsTaken: r.seats, registered: r.registered }));
+  const { rows } = await query(`SELECT e.*,(e.data->>'durationMin')::int AS duration_min,clock_timestamp() AS server_now,
+    (SELECT count(*)::int FROM registrations r WHERE r.event_id=e.id AND r.status IN ('PENDING','APPROVED')) AS seats,
+    (SELECT r.status FROM registrations r WHERE r.event_id=e.id AND r.user_id=$1) AS my_status,
+    (SELECT count(*)::int FROM event_problems ep WHERE ep.event_id=e.id) AS problem_count
+    FROM events e ORDER BY e.data->>'startsAt'`, [userId ?? null]);
+  return rows.map((r) => ({ ...r.data, id: r.id, seatsTaken: r.seats, registered: ['PENDING','APPROVED'].includes(r.my_status),
+    registrationStatus: r.my_status ?? null, isOrganizer: r.user_id === userId,
+    contestState: r.problem_count ? clock(r, r.server_now).state : null, problemCount: r.problem_count }));
 }
 
 export async function notifications(userId) {

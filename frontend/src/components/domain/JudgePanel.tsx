@@ -57,6 +57,7 @@ export function JudgePanel({
   onSubmitted,
   compact = false,
   battleId,
+  eventId,
   disabled = false,
 }: {
   problem: Problem;
@@ -67,6 +68,7 @@ export function JudgePanel({
   onSubmitted?: (submission: Submission) => void;
   compact?: boolean;
   battleId?: string;
+  eventId?: string;
   disabled?: boolean;
 }) {
   const { preferences } = useAppState();
@@ -83,9 +85,9 @@ export function JudgePanel({
     setError("");
     setSamples(mode === "SAMPLES");
     try {
-      const submission = await api.submit(problem.id, source, language, setStage, mode, battleId);
+      const submission = await api.submit(problem.id, source, language, setStage, mode, battleId, eventId);
       setResult(submission);
-      if (mode === "SUBMIT" || battleId) onSubmitted?.(submission);
+      if (mode === "SUBMIT" || battleId || eventId) onSubmitted?.(submission);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not submit code."); }
     finally { setStage(null); setRunning(false); }
   }
