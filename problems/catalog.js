@@ -1,3 +1,4 @@
+import { buildDemo } from './demo.js';
 import { readFile } from 'node:fs/promises';
 
 export async function loadCatalog() {
@@ -15,5 +16,5 @@ export async function loadCatalog() {
     if (ids.has(draft.id) || !catalog.patterns.some((p) => p.id === draft.patternId) || !draft.samples?.length) throw new Error(`Invalid draft problem: ${draft.id}`);
     ids.add(draft.id);
   }
-  return { patterns: catalog.patterns, packages, drafts };
+  return { patterns: catalog.patterns, packages, drafts, demo: buildDemo(catalog.patterns) };
 }

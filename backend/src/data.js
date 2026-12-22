@@ -28,7 +28,8 @@ export async function problems(userId = null, { id = null, includeLocked = false
     (SELECT count(*)::int FROM submissions s WHERE s.problem_id=p.id AND s.user_id=$1 AND s.mode='SUBMIT') AS attempts,
     (SELECT coalesce(100.0*count(*) FILTER(WHERE verdict='ACCEPTED')/nullif(count(*),0),0) FROM submissions s WHERE s.problem_id=p.id AND s.mode='SUBMIT' AND verdict NOT IN ('PENDING','RUNNING','JUDGE_ERROR')) AS acceptance,
     coalesce((SELECT revealed FROM hints h WHERE h.problem_id=p.id AND h.user_id=$1),0) AS revealed
-    FROM problems p WHERE ($2::text IS NULL OR p.id=$2) AND ($3 OR NOT ${LOCKED}) ORDER BY p.id`, [userId, id, includeLocked]);
+    FROM problems p WHERE ($2::text IS NULL OR p.id=$2)
+      AND ($2 IS NOT NULL OR (p.id LIKE 'demo-%') = $4::boolean) AND ($3 OR NOT ${LOCKED}) ORDER BY p.id`, [userId, id, includeLocked, process.env.PATTERN_CATALOG !== 'original']);
   return rows.map((r) => withHints({ ...r.data, source: r.data.source ?? 'OWN', solves: r.solves, acceptance: Number(r.acceptance), solvedByMe: r.solved, bookmarked: r.bookmarked, attempts: r.attempts }, r.revealed));
 }
 

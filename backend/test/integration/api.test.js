@@ -53,6 +53,13 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
   await call('/auth/login',null,'POST',{email,password:'wrong-password'},401);
   await call('/auth/me',null,'GET',undefined,401);
   const token=a.token;
+  delete process.env.PATTERN_CATALOG;
+  const demo = await call('/problems',token);
+  assert.equal(demo.length, 15);
+  assert.ok(demo.every(p => p.id.startsWith('demo-') && p.source === 'OWN' && !('hidden' in p)));
+  assert.ok((await call('/patterns',token)).every(p => p.total === 1));
+  assert.equal((await call('/stats',token)).totalProblems,15);
+  process.env.PATTERN_CATALOG = 'original';
   const roadmap=await call('/patterns',token);
   assert.equal(roadmap.length,15);
   for (const id of ['p-trees','p-graphs','p-dp']) assert.ok(roadmap.some((p)=>p.id===id && p.total===0));
@@ -84,6 +91,9 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
     return job;
   }
   await call('/submissions',token,'POST',{problemId:problem.id,sourceCode:'x',language:'JAVASCRIPT'},422);
+  const reverse = await submit('print(input()[::-1])','SUBMIT',guest.token,'PYTHON','demo-344');
+  assert.equal(reverse.verdict,'ACCEPTED');
+  assert.equal(reverse.totalTests,8);
   const draftCode='import sys\na=list(map(int,sys.stdin.read().split()))\ns=0\nfor x in a[1:1+a[0]]:\n s+=x\n print(s,end=" ")';
   await call('/submissions',token,'POST',{problemId:draft.id,sourceCode:draftCode,language:'PYTHON',mode:'SUBMIT'},422);
   const draftRun=await submit(draftCode,'SAMPLES',token,'PYTHON',draft.id);

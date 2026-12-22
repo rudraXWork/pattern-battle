@@ -16,7 +16,7 @@ import {
   Toolbar,
 } from "@/components/ui";
 import { api } from "@/data/api";
-import type { Difficulty, Pattern, Problem, ProblemSource } from "@/data/types";
+import type { Difficulty, Pattern, Problem } from "@/data/types";
 
 type StatusFilter = "all" | "todo" | "solved" | "saved";
 type SortKey = "default" | "difficulty" | "solves";
@@ -28,7 +28,7 @@ export function Questions() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
-  const [source, setSource] = useState<ProblemSource | null>(params.get("source") === "DRAFT" ? "DRAFT" : "OWN");
+
   const [sort, setSort] = useState<SortKey>("default");
 
   const patternId = params.get("pattern");
@@ -51,7 +51,7 @@ export function Questions() {
     let list = problems;
     if (patternId) list = list.filter((p) => p.patternId === patternId);
     if (difficulty) list = list.filter((p) => p.difficulty === difficulty);
-    if (source) list = list.filter((p) => p.source === source);
+
     if (status === "todo") list = list.filter((p) => p.source === "OWN" && !p.solvedByMe);
     if (status === "solved") list = list.filter((p) => p.solvedByMe);
     if (status === "saved") list = list.filter((p) => p.bookmarked);
@@ -67,15 +67,14 @@ export function Questions() {
     }
     if (sort === "solves") list = [...list].sort((a, b) => b.solves - a.solves);
     return list;
-  }, [problems, patternId, difficulty, source, status, query, sort]);
+  }, [problems, patternId, difficulty, status, query, sort]);
 
   const patternProblems = problems?.filter((p) => !patternId || p.patternId === patternId) ?? [];
   const ownProblems = patternProblems.filter((p) => p.source === "OWN");
   const dailyTarget = ownProblems.find((p) => !p.solvedByMe);
   const solvedCount = ownProblems.filter((p) => p.solvedByMe).length;
-  const draftCount = patternProblems.filter((p) => p.source === "DRAFT").length;
-  const leetcodeCount = patternProblems.filter((p) => p.source === "LEETCODE").length;
-  const sourceProblems = patternProblems.filter((p) => !source || p.source === source);
+
+  const sourceProblems = patternProblems;
   const activePattern = patterns.find((p) => p.id === patternId);
 
   return (
@@ -85,9 +84,9 @@ export function Questions() {
         subtitle={
           activePattern
             ? activePattern.total === 0
-              ? `${activePattern.blurb} Draft questions can run samples here; graded questions are still in review.`
+              ? `${activePattern.blurb} No graded question is available right now.`
               : activePattern.blurb
-            : "Solve reviewed questions, run draft samples in the editor, or open LeetCode links."
+            : "Practice one LeetCode problem per pattern. Submit here for a Pattern Battle verdict."
         }
         action={
           activePattern && (
@@ -121,10 +120,10 @@ export function Questions() {
               </ButtonLink>
             </div>
           ) : (
-            <p className="text-[13.5px] text-text">{ownProblems.length ? "All graded questions here are solved." : "No graded question is ready here yet. Choose Draft practice to run samples."}</p>
+            <p className="text-[13.5px] text-text">{ownProblems.length ? "All graded questions here are solved." : "No graded question is available right now."}</p>
           )}
         </div>
-        <StatTile label="Solved" value={<span className="num">{solvedCount}</span>} suffix={`/ ${ownProblems.length}`} footer={`${draftCount} sample-only drafts · ${leetcodeCount} LeetCode links`} />
+        <StatTile label="Solved" value={<span className="num">{solvedCount}</span>} suffix={`/ ${ownProblems.length}`} footer="Graded in Pattern Battle" />
         <StatTile label="Remaining" value={ownProblems.length - solvedCount} suffix="problems" />
       </div>
 
@@ -157,17 +156,7 @@ export function Questions() {
                 placeholder="Any difficulty"
                 width={150}
               />
-              <Select
-                value={source}
-                onChange={setSource}
-                options={[
-                  { value: "OWN" as const, label: "Graded questions" },
-                  { value: "DRAFT" as const, label: "Draft practice" },
-                  { value: "LEETCODE" as const, label: "LeetCode" },
-                ]}
-                placeholder="All sources"
-                width={150}
-              />
+
               <Segmented
                 value={sort}
                 onChange={setSort}
@@ -200,8 +189,8 @@ export function Questions() {
             </div>
           ) : filtered.length === 0 ? (
             <EmptyState
-              title={source === "OWN" && ownProblems.length === 0 ? "No graded questions in this pattern yet" : "No problems match those filters"}
-              body={source === "OWN" && ownProblems.length === 0 ? "Choose Draft practice in the source filter to open a question and run its samples in the editor. Drafts do not award solves or XP." : "Try clearing the difficulty or status filter, or search for a different title."}
+              title={ownProblems.length === 0 ? "No graded questions in this pattern yet" : "No problems match those filters"}
+              body="Try clearing the filters or choosing another pattern."
             />
           ) : (
             <ProblemTable

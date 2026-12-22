@@ -62,12 +62,10 @@ export const api = {
   getPatterns: () => request<Pattern[]>('/patterns'),
   getPattern: async (id: string) => (await api.getPatterns()).find((p) => p.id === id),
   async getProblems() {
-    const [own, patterns] = await Promise.all([request<Problem[]>('/problems'), api.getPatterns()]);
-    return [...own, ...leetcodeProblems(patterns)];
+    return request<Problem[]>('/problems');
   },
   async getProblemsByPattern(id: string) {
-    const [own, patterns] = await Promise.all([request<Problem[]>(`/patterns/${pathId(id)}/problems`), api.getPatterns()]);
-    return [...own, ...leetcodeProblems(patterns).filter((p) => p.patternId === id)];
+    return request<Problem[]>(`/patterns/${pathId(id)}/problems`);
   },
   async getProblem(id: string) {
     if (id.startsWith('lc-')) {

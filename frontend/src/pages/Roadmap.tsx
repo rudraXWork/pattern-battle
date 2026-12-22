@@ -35,7 +35,7 @@ export function Roadmap() {
     <Page className="flex h-[calc(100dvh-4rem)] flex-col">
       <PageHeader
         title="Your DSA journey"
-        subtitle="Explore each pattern, solve reviewed questions, run draft samples, or open external practice links. Drag to pan, ctrl or cmd and scroll to zoom."
+        subtitle="Solve one graded LeetCode exercise per pattern. Drag to pan, ctrl or cmd and scroll to zoom."
         action={
           <div className="flex items-center gap-6">
             <Legend />
@@ -73,10 +73,10 @@ export function Roadmap() {
                 Close
               </Button>
               <Button
-                onClick={() => navigate(`/questions?pattern=${selected.id}${selected.total ? "" : "&source=DRAFT"}`)}
+                onClick={() => navigate(`/questions?pattern=${selected.id}`)}
                 iconRight={<ArrowRightIcon size={14} />}
               >
-                {selected.total === 0 ? "Practice drafts" : selected.solved > 0 ? "Continue pattern" : "Start pattern"}
+                {selected.total === 0 ? "View pattern" : selected.solved > 0 ? "Continue pattern" : "Start pattern"}
               </Button>
             </>
           )
@@ -97,7 +97,7 @@ export function Roadmap() {
             <div className="flex flex-col">
               {ownProblems.length === 0 && (
                 <p className="py-3 text-[13px] text-muted">
-                  Graded problems for this pattern are still in content review. You can run draft samples below.
+                  This question is currently unavailable.
                 </p>
               )}
               {ownProblems.map((p) => (

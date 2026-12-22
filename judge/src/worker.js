@@ -7,6 +7,7 @@ import { loadCatalog } from '../../problems/catalog.js';
 
 await initialize();
 const catalog = await loadCatalog();
+const demoTests = new Map(catalog.demo.map(({problem, hidden}) => [problem.id, hidden]));
 const problemPaths = new Map(catalog.packages.map(({ path, problem }) => [problem.id, path]));
 const image = process.env.JUDGE_IMAGE ?? 'pattern-battle-runner:local';
 const probe = await command(['image','inspect',image]);
@@ -50,7 +51,7 @@ async function loop() {
     const path = problemPaths.get(job.problem_id);
     let result;
     try {
-      const hidden = job.mode === 'SUBMIT' ? JSON.parse(await readFile(new URL(`../../problems/${path}/tests/hidden.json`, import.meta.url), 'utf8')).map((t) => ({ ...t, hidden: true })) : [];
+      const hidden = job.mode === 'SUBMIT' ? (demoTests.get(job.problem_id) ?? JSON.parse(await readFile(new URL(`../../problems/${path}/tests/hidden.json`, import.meta.url), 'utf8'))).map((t) => ({ ...t, hidden: true })) : [];
       result = await judge(job.source_code, [...samples, ...hidden], { ...job.data, language: job.language, owner: id });
     } catch (err) {
       console.error('Could not prepare submission:', err.message);

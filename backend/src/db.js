@@ -32,7 +32,7 @@ export async function initialize() {
     for (const pattern of catalog.patterns) {
       await db.query('INSERT INTO patterns(id,data) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET data=excluded.data', [pattern.id, pattern]);
     }
-    for (const { problem } of catalog.packages) {
+    for (const { problem } of [...catalog.packages, ...catalog.demo]) {
       await db.query('INSERT INTO problems(id,pattern_id,data) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET data=excluded.data', [problem.id, problem.patternId, problem]);
     }
     for (const draft of catalog.drafts) {
