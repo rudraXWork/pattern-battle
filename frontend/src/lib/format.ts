@@ -45,3 +45,13 @@ export function clockTime(sec: number): string {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
 }
+
+/** A rating as chess sites show it: "1500?" while still provisional. */
+export function ratingLabel(rating: number, provisional: boolean): string {
+  return `${rating}${provisional ? "?" : ""}`;
+}
+
+/** "+12", "−8" or "±0" */
+export function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `\u2212${-n}` : "\u00b10";
+}

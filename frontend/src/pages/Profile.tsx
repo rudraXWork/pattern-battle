@@ -16,7 +16,7 @@ import {
 import { api } from "@/data/api";
 import { useAppState } from "@/data/store";
 import { cn } from "@/lib/cn";
-import { relativeTime, thousands } from "@/lib/format";
+import { ratingLabel, relativeTime, thousands } from "@/lib/format";
 import type { Achievement, ActivityEntry, Difficulty, UserStats } from "@/data/types";
 
 export function Profile() {
@@ -69,6 +69,11 @@ export function Profile() {
             {stats && (
               <span className="num">
                 rank #{thousands(stats.rank)} of {thousands(stats.rankTotal)}
+              </span>
+            )}
+            {stats && (
+              <span className="num">
+                rating {ratingLabel(stats.rating, stats.ratingProvisional)} · {stats.ratedGames} ranked {stats.ratedGames === 1 ? "game" : "games"}
               </span>
             )}
           </div>

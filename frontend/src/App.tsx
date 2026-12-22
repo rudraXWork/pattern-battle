@@ -11,6 +11,7 @@ import { Events } from "@/pages/Events";
 import { EventDetail } from "@/pages/EventDetail";
 import { EventManage } from "@/pages/EventManage";
 import { EventProjector } from "@/pages/EventProjector";
+import { Leaderboard } from "@/pages/Leaderboard";
 import { Doubts, DoubtThread } from "@/pages/Doubts";
 import { About } from "@/pages/About";
 import { Profile } from "@/pages/Profile";
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/questions/:id" element={<Solve />} />
         <Route path="/battlegrounds" element={<Battlegrounds />} />
         <Route path="/battlegrounds/:id" element={<BattleRoom />} />
+        <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:id" element={<EventDetail />} />
         <Route path="/events/:id/manage" element={<EventManage />} />

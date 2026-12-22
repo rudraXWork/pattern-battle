@@ -35,6 +35,7 @@ Open **Questions → Relay Pair Budget** (or any other graded question) to solve
 - Saved source, verdicts, history, bookmarks, hints, solved progress, and derived statistics
 - Server-backed profile, editor preferences, notifications, doubts/answers/votes/reports, and event creation/registration
 - Private battles for two to four signed-in players: room codes and invitation links, ready-up, shared countdown/timer, Java/Python/C++ submissions, server-calculated scores, personal hint penalties, and post-match review
+- Ranked rooms with Glicko-2 battle ratings (provisional `?` ratings, rating changes after each room, a leaderboard and personal rating history); see [docs/friend-battles.md](docs/friend-battles.md#ranked-rooms-and-ratings)
 - Reconnecting restores rooms and personal drafts; scoreboards refresh every three seconds, and other players' source code stays private
 
 - Organizer-run contest events: question set, approval, pause/extend, leaderboard freeze, disqualification, confirm-then-publish results, CSV export and a projector podium reveal; see [docs/events.md](docs/events.md)

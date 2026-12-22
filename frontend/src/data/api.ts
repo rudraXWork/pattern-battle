@@ -2,7 +2,7 @@ import { request, getToken, ApiError } from './http';
 import { store } from './store';
 import * as auth from './auth';
 import { leetcodeProblems } from './leetcode';
-import type { Achievement, ActivityEntry, AppNotification, Battle, EventDetail, EventParticipant, EventStandings, Language, OrgEvent, Pattern, Preferences, Problem, Submission, Thread, UserProfile, UserStats, Verdict } from './types';
+import type { Achievement, ActivityEntry, AppNotification, Battle, EventDetail, EventParticipant, EventStandings, Language, Leaderboard, RatingChange, OrgEvent, Pattern, Preferences, Problem, Submission, Thread, UserProfile, UserStats, Verdict } from './types';
 const body = (value: unknown) => JSON.stringify(value);
 const pathId = (id: string) => encodeURIComponent(id);
 async function account() {
@@ -82,7 +82,9 @@ export const api = {
   getAchievements: () => request<Achievement[]>('/achievements'),
   getBattles: () => store.snapshot().session.status === 'authenticated' ? request<Battle[]>('/battles') : Promise.resolve<Battle[]>([]),
   getBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}`),
-  createBattle: (problemId: string, durationMin: number) => request<Battle>('/battles', { method: 'POST', body: body({ problemId, durationMin }) }),
+  createBattle: (problemId: string, durationMin: number, ranked = false) => request<Battle>('/battles', { method: 'POST', body: body({ problemId, durationMin, ranked }) }),
+  getLeaderboard: (limit = 50) => request<Leaderboard>(`/leaderboard?limit=${limit}`),
+  getRatingHistory: () => request<RatingChange[]>('/ratings/history'),
   joinBattle: (code: string) => request<Battle>('/battles/join', { method: 'POST', body: body({ code }) }),
   setBattleReady: (id: string, ready: boolean) => request<Battle>(`/battles/${pathId(id)}/ready`, { method: 'PUT', body: body({ ready }) }),
   startBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}/start`, { method: 'POST' }),

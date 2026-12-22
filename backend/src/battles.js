@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { query, transaction } from './db.js';
 import { requireUser } from './auth.js';
 import * as data from './data.js';
+import * as rating from './rating.js';
 
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 
@@ -32,27 +33,88 @@ export async function checkBattleSubmission(db, id, user, problemId) {
   if (row.problem_id !== problemId) fail(422, 'Submit the question assigned to this room.');
 }
 
-async function snapshot(id, userId) {
-  return transaction(async (db) => {
-    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    const row = await room(db, id, userId);
-    const { rows } = await db.query(`SELECT u.id,u.display_name,u.username,bp.ready,bp.hints_revealed,
+function standings(db, id) {
+  return db.query(`SELECT u.id,u.display_name,u.username,u.rating,u.rating_rd,bp.ready,bp.hints_revealed,
+      rc.rating_before,rc.rating_after,rc.rd_after,
       (SELECT min(s.created_at) FROM submissions s WHERE s.battle_id=bp.battle_id AND s.user_id=u.id
         AND s.mode='SUBMIT' AND s.verdict='ACCEPTED') AS solved_at,
       (SELECT s.verdict FROM submissions s WHERE s.battle_id=bp.battle_id AND s.user_id=u.id
         AND s.mode='SUBMIT' ORDER BY s.created_at DESC,s.id DESC LIMIT 1) AS last_verdict
-      FROM battle_players bp JOIN users u ON u.id=bp.user_id WHERE bp.battle_id=$1 ORDER BY bp.joined_at,u.id`, [id]);
+      FROM battle_players bp JOIN users u ON u.id=bp.user_id
+      LEFT JOIN rating_changes rc ON rc.battle_id=bp.battle_id AND rc.user_id=u.id
+      WHERE bp.battle_id=$1 ORDER BY bp.joined_at,u.id`, [id]).then((r) => r.rows);
+}
+
+const points = (p) => p.solved_at ? 100 - p.hints_revealed * 10 : 0;
+const elapsed = (p, startsAt) => p.solved_at ? Math.max(0, Math.floor((p.solved_at - startsAt) / 1000)) : null;
+
+/** Place 1 is best; players level on points and solve second share a place. Unsolved players share last. */
+export function places(rows, startsAt) {
+  const key = (p) => [points(p), elapsed(p, startsAt) ?? Infinity];
+  return rows.map((p) => {
+    const [score, time] = key(p);
+    return { id: p.id, place: 1 + rows.filter((o) => { const [s, t] = key(o); return s > score || (s === score && t < time); }).length };
+  });
+}
+
+/**
+ * Apply Glicko-2 to a finished ranked room exactly once. Runs when someone views the
+ * room and from the API's background sweep. Rooms where nobody solved are closed unrated.
+ */
+export async function rateBattle(id) {
+  // Cheap unlocked check first: rooms are polled every few seconds.
+  const { rows: [due] } = await query(`SELECT 1 FROM battles WHERE id=$1 AND ranked AND rated_at IS NULL AND starts_at IS NOT NULL
+    AND (finished_at IS NOT NULL OR ends_at<=clock_timestamp())`, [id]);
+  if (!due) return false;
+  return transaction(async (db) => {
+    const { rows: [b] } = await db.query('SELECT *, clock_timestamp() AS now FROM battles WHERE id=$1 FOR UPDATE', [id]);
+    if (!b?.ranked || b.rated_at || !b.starts_at || (!b.finished_at && b.now < b.ends_at)) return false;
+    const { rows: [pending] } = await db.query("SELECT count(*)::int AS n FROM submissions WHERE battle_id=$1 AND verdict IN ('PENDING','RUNNING')", [id]);
+    if (pending.n) return false;
+    await db.query('UPDATE battles SET rated_at=clock_timestamp() WHERE id=$1', [id]);
+    const rows = await standings(db, id);
+    if (rows.length < 2 || !rows.some((p) => p.solved_at)) return true;
+    const { rows: users } = await db.query(`SELECT id,rating,rating_rd,rating_volatility,
+      extract(epoch FROM clock_timestamp()-last_rated_at)/86400 AS idle_days
+      FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE`, [rows.map((p) => p.id)]);
+    const placeOf = new Map(places(rows, b.starts_at).map((p) => [p.id, p.place]));
+    const before = users.map((u) => ({ id: u.id, place: placeOf.get(u.id), rawRd: u.rating_rd,
+      ...rating.inflate({ rating: u.rating, rd: u.rating_rd, volatility: u.rating_volatility }, (Number(u.idle_days) || 0) / rating.PERIOD_DAYS) }));
+    const after = rating.rateRoom(before);
+    for (const p of before) {
+      const next = after.get(p.id);
+      await db.query(`UPDATE users SET rating=$2,rating_rd=$3,rating_volatility=$4,rated_games=rated_games+1,last_rated_at=clock_timestamp() WHERE id=$1`, [p.id, next.rating, next.rd, next.volatility]);
+      await db.query(`INSERT INTO rating_changes(battle_id,user_id,place,rating_before,rating_after,rd_before,rd_after) VALUES($1,$2,$3,$4,$5,$6,$7)`, [id, p.id, p.place, p.rating, next.rating, p.rawRd, next.rd]);
+    }
+    return true;
+  });
+}
+
+/** Catch ranked rooms that finished while nobody had them open. */
+export async function rateFinishedBattles() {
+  const { rows } = await query(`SELECT id FROM battles WHERE ranked AND rated_at IS NULL AND starts_at IS NOT NULL
+    AND (finished_at IS NOT NULL OR ends_at<=now()) ORDER BY ends_at LIMIT 50`);
+  for (const { id } of rows) await rateBattle(id).catch((err) => console.error('Rating battle', id, err.message));
+}
+
+async function snapshot(id, userId) {
+  await rateBattle(id).catch((err) => console.error('Rating battle', id, err.message));
+  return transaction(async (db) => {
+    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const row = await room(db, id, userId);
+    const rows = await standings(db, id);
     const state = !row.starts_at ? 'LOBBY' : row.finished_at || row.server_now >= row.ends_at ? 'FINISHED' : row.server_now < row.starts_at ? 'COUNTDOWN' : 'LIVE';
     const players = rows.map((p) => ({ id: p.id, name: p.display_name, handle: p.username, reputation: 0,
       ready: p.ready, isYou: p.id === userId, solvedCount: p.solved_at ? 1 : 0,
-      score: p.solved_at ? 100 - p.hints_revealed * 10 : 0,
-      elapsedSec: p.solved_at ? Math.max(0, Math.floor((p.solved_at - row.starts_at) / 1000)) : null,
+      score: points(p), elapsedSec: elapsed(p, row.starts_at),
       hintsRevealed: p.id === userId ? p.hints_revealed : undefined, lastVerdict: p.last_verdict ?? undefined,
+      rating: Math.round(p.rating_after ?? p.rating), ratingProvisional: rating.provisional(p.rd_after ?? p.rating_rd),
+      ratingChange: p.rating_after == null ? null : Math.round(p.rating_after) - Math.round(p.rating_before),
     })).sort((a,b) => b.score-a.score || (a.elapsedSec ?? Infinity)-(b.elapsedSec ?? Infinity));
     const { rows: [pending] } = await db.query("SELECT count(*)::int AS n FROM submissions WHERE battle_id=$1 AND verdict IN ('PENDING','RUNNING')", [id]);
     const best = players[0];
     const winnerIds = state === 'FINISHED' && pending.n === 0 && best?.solvedCount ? players.filter((p) => p.score === best.score && p.elapsedSec === best.elapsedSec).map((p) => p.id) : [];
-    return { id: row.id, code: row.code, hostId: row.host_id, state, patternId: row.data.patternId,
+    return { id: row.id, code: row.code, hostId: row.host_id, state, ranked: row.ranked, rated: !!row.rated_at, patternId: row.data.patternId,
       patternName: row.data.patternName, difficulty: row.data.difficulty, problemCount: 1, durationMin: row.duration_min,
       serverNow: row.server_now.toISOString(), startsAt: row.starts_at?.toISOString() ?? null,
       endsAt: row.ends_at?.toISOString() ?? null, startsInSec: row.starts_at ? Math.max(0, Math.ceil((row.starts_at-row.server_now)/1000)) : 0,
@@ -73,12 +135,12 @@ battleRoutes.get('/', async (req, res) => {
   res.json(await Promise.all(rows.map((r) => snapshot(r.id, req.user.id))));
 });
 battleRoutes.post('/', async (req, res) => {
-  const input = z.object({ problemId: z.string().min(1).max(100), durationMin: z.number().int().min(5).max(60) }).parse(req.body);
+  const input = z.object({ problemId: z.string().min(1).max(100), durationMin: z.number().int().min(5).max(60), ranked: z.boolean().default(false) }).parse(req.body);
   const id = randomUUID();
   await transaction(async (db) => {
     const { rows: [problem] } = await db.query(`SELECT id FROM problems p WHERE id=$2 AND coalesce(data->>'source','OWN')='OWN' AND NOT ${data.LOCKED}`, [req.user.id, input.problemId]);
     if (!problem) fail(422, 'Choose a graded Pattern Battle question. Drafts and LeetCode links cannot be used in rooms.');
-    await db.query('INSERT INTO battles(id,code,host_id,problem_id,duration_min) VALUES($1,$2,$3,$4,$5)', [id, randomBytes(5).toString('hex').toUpperCase(), req.user.id, input.problemId, input.durationMin]);
+    await db.query('INSERT INTO battles(id,code,host_id,problem_id,duration_min,ranked) VALUES($1,$2,$3,$4,$5,$6)', [id, randomBytes(5).toString('hex').toUpperCase(), req.user.id, input.problemId, input.durationMin, input.ranked]);
     await db.query('INSERT INTO battle_players(battle_id,user_id) VALUES($1,$2)', [id, req.user.id]);
   });
   res.status(201).json(await snapshot(id, req.user.id));

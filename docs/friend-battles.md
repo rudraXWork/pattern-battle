@@ -41,6 +41,20 @@ npm run dev --workspace frontend -- --host 127.0.0.1 --strictPort
 - The queue admits at most three active submissions per player and `JUDGE_QUEUE_LIMIT` overall (default 100). A busy queue returns a message asking the player to wait.
 - Room membership and scores persist in PostgreSQL. Other players' source code and private test inputs/outputs are never included in the room response.
 
+## Ranked rooms and ratings
+
+Tick **Ranked** when creating a room to make it count toward battle ratings. Casual rooms never change ratings.
+
+- Ratings use Glicko-2 (Mark Glickman, http://www.glicko.net/glicko/glicko2.pdf), the same family of system used by online chess sites. Everyone starts at 1500 with a rating deviation (RD) of 350 and volatility 0.06; the system constant tau is 0.5.
+- A rating is shown with a `?` while its RD is above 110, meaning it is still provisional.
+- Each ranked room is one rating period. Every pair of players is scored as a game: finishing above someone is a win, finishing level (same points, same solve second) is a draw, below is a loss. In a four-player room each player therefore plays three games at once. Players who did not solve all tie for last.
+- Ratings are applied once, after the room finishes **and** every admitted submission is judged. They are applied when anyone views the room, and the API also sweeps every 15 seconds for finished ranked rooms nobody is watching.
+- A ranked room where nobody solves closes unrated.
+- Time away widens RD by one Glicko-2 period per seven idle days, up to 350, so returning players move faster again.
+- `GET /api/leaderboard` lists rated players; `GET /api/ratings/history` returns your own changes; `/api/stats` includes `rating`, `ratingProvisional`, `ratedGames` and `ratingRank`.
+
+Known limits: the host chooses the question, and only one graded question exists, so ranked results are easy to farm between friends who have seen it. Ranked rooms should draw an unseen question before ratings are public.
+
 ## Remote testing and hosting
 
 `127.0.0.1` refers to the device opening the link. A friend in another city cannot use your localhost URL. A restricted tunnel or hosted application is needed for that test, and the laptop and Docker must remain running. Expose only the web application, with access restricted to the invited testers; do not expose PostgreSQL, the Docker daemon or an unrestricted guest-code-execution endpoint.

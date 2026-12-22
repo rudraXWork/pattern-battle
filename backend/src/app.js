@@ -11,6 +11,7 @@ import { eventRoutes, checkEventSubmission } from './events.js';
 // Submissions waiting or running across all players. Queued rows are cheap; this only stops runaway
 // backlogs. Raise it together with judge capacity (JUDGE_CONCURRENCY, more workers).
 const queueLimit = () => Number(process.env.JUDGE_QUEUE_LIMIT) || 100;
+import { leaderboardRoutes } from './leaderboard.js';
 
 export function createApp() {
   const app = express();
@@ -202,6 +203,7 @@ export function createApp() {
   });
   app.use('/api/battles', battleRoutes);
   app.use('/api/events', eventRoutes);
+  app.use('/api', leaderboardRoutes);
   app.use('/api', (req, res) => res.status(404).json({ message: 'Endpoint not found.' }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);

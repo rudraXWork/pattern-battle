@@ -1,5 +1,6 @@
 import { query } from './db.js';
 import { clock } from './contest.js';
+import { provisional } from './rating.js';
 
 /**
  * SQL condition: the question is in an event whose results are not published yet, and the viewer
@@ -75,7 +76,12 @@ export async function stats(user) {
     }
   }
   const { rows: [rank] } = await query(`WITH scores AS (SELECT u.id,count(s.problem_id)::int AS score FROM users u LEFT JOIN solved s ON s.user_id=u.id WHERE NOT u.guest GROUP BY u.id) SELECT count(*)::int AS total, (1+count(*) FILTER(WHERE score>$1))::int AS rank FROM scores`, [list.filter((p) => p.solvedByMe).length]);
-  return { username: user?.username ?? 'guest', displayName: user?.display_name ?? 'Guest', level: 1 + Math.floor(points.xp / 1000), xp: points.xp, xpToNext: (1 + Math.floor(points.xp / 1000)) * 1000, streakDays: user?.guest ? 0 : streak, solved: list.filter((p) => p.solvedByMe).length, totalProblems: list.length, accuracy: totals.attempts ? totals.accepted / totals.attempts * 100 : 0, reputation: 0, rank: user && !user.guest ? rank.rank : 0, rankTotal: rank.total, byDifficulty: Object.fromEntries(['EASY','MEDIUM','HARD'].map((d) => [d, { solved: list.filter((p) => p.difficulty === d && p.solvedByMe).length, total: list.filter((p) => p.difficulty === d).length }])), weakPatterns: [] };
+  const rated = user && !user.guest && user.rated_games > 0;
+  const ladder = rated
+    ? (await query('SELECT (1+count(*) FILTER(WHERE round(rating)>round($1::double precision)))::int AS rank, count(*)::int AS total FROM users WHERE NOT guest AND rated_games>0', [user.rating])).rows[0]
+    : { rank: 0, total: 0 };
+  const ratingStats = { rating: Math.round(user?.rating ?? 1500), ratingProvisional: provisional(user?.rating_rd ?? 350), ratedGames: user?.rated_games ?? 0, ratingRank: rated ? ladder.rank : 0, ratingRankTotal: rated ? ladder.total : 0 };
+  return { ...ratingStats, username: user?.username ?? 'guest', displayName: user?.display_name ?? 'Guest', level: 1 + Math.floor(points.xp / 1000), xp: points.xp, xpToNext: (1 + Math.floor(points.xp / 1000)) * 1000, streakDays: user?.guest ? 0 : streak, solved: list.filter((p) => p.solvedByMe).length, totalProblems: list.length, accuracy: totals.attempts ? totals.accepted / totals.attempts * 100 : 0, reputation: 0, rank: user && !user.guest ? rank.rank : 0, rankTotal: rank.total, byDifficulty: Object.fromEntries(['EASY','MEDIUM','HARD'].map((d) => [d, { solved: list.filter((p) => p.difficulty === d && p.solvedByMe).length, total: list.filter((p) => p.difficulty === d).length }])), weakPatterns: [] };
 }
 
 export async function threads(userId = null) {
