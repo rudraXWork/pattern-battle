@@ -42,6 +42,7 @@ export async function checkBattleSubmission(db, id, user, problemId) {
 function standings(db, id) {
   return db.query(`SELECT u.id,u.display_name,u.username,u.rating,u.rating_rd,bp.ready,bp.hints_revealed,
       rc.rating_before,rc.rating_after,rc.rd_after,
+      bp.focus_count,bp.focus_reason,bp.focus_at,
       results.solved_at,results.solved_ids,results.score,
       (SELECT s.verdict FROM submissions s WHERE s.battle_id=bp.battle_id AND s.user_id=u.id
         AND s.mode='SUBMIT' ORDER BY s.created_at DESC,s.id DESC LIMIT 1) AS last_verdict
@@ -123,6 +124,7 @@ async function snapshot(id, userId) {
     const state = !row.starts_at ? 'LOBBY' : row.finished_at || row.server_now >= row.ends_at ? 'FINISHED' : row.server_now < row.starts_at ? 'COUNTDOWN' : 'LIVE';
     const players = rows.map((p) => ({ id: p.id, name: p.display_name, handle: p.username, reputation: 0,
       ready: p.ready, isYou: p.id === userId, solvedCount: p.solved_ids.length,
+      focusAlert: p.focus_at ? { count: p.focus_count, reason: p.focus_reason, at: p.focus_at.toISOString() } : undefined,
       score: p.score,
       elapsedSec: elapsed(p, row.starts_at),
       hintsRevealed: p.id === userId ? p.hints_revealed : undefined, lastVerdict: p.last_verdict ?? undefined,
@@ -239,6 +241,18 @@ battleRoutes.post('/:id/start', requireJudge, async (req, res) => {
     await db.query("WITH t AS (SELECT clock_timestamp()+interval '5 seconds' AS start) UPDATE battles SET starts_at=t.start,ends_at=t.start+duration_min*interval '1 minute' FROM t WHERE id=$1", [row.id]);
   });
   res.json(await snapshot(req.params.id, req.user.id));
+});
+battleRoutes.post('/:id/focus', requireJudge, async (req, res) => {
+  const { reason } = z.strictObject({ reason: z.enum(['fullscreen', 'away']) }).parse(req.body);
+  await transaction(async (db) => {
+    const row = await room(db, req.params.id, req.user.id, true);
+    live(row);
+    // Browsers can fire blur, visibility and fullscreen events for one switch.
+    await db.query(`UPDATE battle_players SET focus_count=focus_count+1,focus_reason=$3,focus_at=clock_timestamp()
+      WHERE battle_id=$1 AND user_id=$2 AND (focus_at IS NULL OR focus_at < clock_timestamp()-interval '1 second')`,
+      [row.id, req.user.id, reason]);
+  });
+  res.sendStatus(204);
 });
 battleRoutes.get('/:id/problem', async (req, res) => {
   const row = await room({ query }, req.params.id, req.user.id);

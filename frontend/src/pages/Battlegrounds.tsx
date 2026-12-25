@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Page, PageHeader } from '@/components/layout/AppShell';
 import { Button, ButtonLink, EmptyState, Field, Input, Panel, Tag, VerdictLabel } from '@/components/ui';
 import { JudgePanel } from '@/components/domain/JudgePanel';
+import { useBattleFocus } from './useBattleFocus';
 import { Statement } from './Solve';
 import { ApiError } from '@/data/http';
 import { api, starters } from '@/data/api';
@@ -123,7 +124,12 @@ export function BattleRoom() {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
-      try { const next = await api.getBattle(id); if (!stopped) received(next); }
+      let delay = 3000;
+      try {
+        const next = await api.getBattle(id);
+        if (!stopped) received(next);
+        if (next.state === 'LIVE' || next.state === 'COUNTDOWN') delay = 1000;
+      }
       catch (err) {
         if (stopped) return;
         if (err instanceof ApiError && err.status === 404) {
@@ -133,7 +139,7 @@ export function BattleRoom() {
         }
         setError(err instanceof Error ? err.message : 'Could not refresh the room.');
       }
-      if (!stopped) timer = setTimeout(() => void refresh(), 3000);
+      if (!stopped) timer = setTimeout(() => void refresh(), delay);
     }
     void refresh();
     const clock = setInterval(() => setNow(Date.now()), 500);
@@ -151,6 +157,7 @@ export function BattleRoom() {
   let phase = room?.state;
   if (phase === 'COUNTDOWN' && room?.startsAt && clock >= Date.parse(room.startsAt)) phase = 'LIVE';
   if (phase === 'LIVE' && room?.endsAt && clock >= Date.parse(room.endsAt)) phase = 'FINISHED';
+  const screen = useBattleFocus(id, phase);
   useEffect(() => {
     if (!active || (phase !== 'LIVE' && phase !== 'FINISHED')) return;
     let stopped = false;
@@ -186,22 +193,51 @@ export function BattleRoom() {
   const winners = room.players.filter((p) => room.winnerIds.includes(p.id));
   const host = room.hostId === session.userId;
   const revealed = problem?.hintsRevealed ?? 0;
+  const blocked = phase === 'LIVE' && screen.supported && !screen.full;
+  const alerts = room.players.filter(p => !p.isYou && p.focusAlert);
   const attempts = history.filter(s => s.problemId === active);
   return <Page>
+    {blocked && <div className="fixed inset-0 z-50 grid place-items-center bg-bg/95 p-6">
+      <Panel className="max-w-md text-center">
+        <h2 className="text-xl font-semibold text-text-hi">Return to fullscreen</h2>
+        <p className="my-4 text-sm text-muted">The clock is running. Other players can see screen alerts. Your draft is saved.</p>
+        {screen.message && <p role="alert" className="mb-3 text-danger">{screen.message}</p>}
+        <Button onClick={() => void screen.enter()}>Enter fullscreen</Button>
+        <ButtonLink className="ml-2" to="/battlegrounds" variant="secondary">Leave room</ButtonLink>
+      </Panel>
+    </div>}
+    {phase === 'LIVE' && <div role="status" className="pointer-events-none fixed right-4 top-20 z-40 grid max-w-sm gap-2">
+      {alerts.map(p => p.focusAlert && clock - Date.parse(p.focusAlert.at) < 7000 &&
+        <div key={p.id} className="rounded-lg border border-amber-400/50 bg-panel px-4 py-3 text-sm text-amber-200 shadow-xl">
+          {p.name} {p.focusAlert.reason === 'fullscreen' ? 'left fullscreen' : 'switched away from the battle'} · Alert {p.focusAlert.count}
+        </div>)}
+    </div>}
+    <div inert={blocked}>
     <PageHeader title={room.problemCount > 1 ? `${room.patternName} · ${room.problemCount} questions` : room.problems[0]?.title ?? 'Friend battle'} subtitle={`${room.ranked ? 'Ranked' : 'Casual'} private room ${room.code} · ${room.players.length}/4 players`} action={<ButtonLink to="/battlegrounds" variant="secondary">All rooms</ButtonLink>} />
     {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
     <Panel className="mb-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className="num font-semibold text-accent">{room.code}</span>
-        {phase === 'LOBBY' && <><Button variant="secondary" size="sm" onClick={() => void copyInvite()}>Copy invitation link</Button><Button loading={busy} onClick={() => void change(() => api.setBattleReady(id, !my?.ready))}>{my?.ready ? 'Not ready' : 'Ready'}</Button>{room.hostId === session.userId && <Button loading={busy} disabled={room.players.length < 2 || room.players.some((p) => !p.ready)} onClick={() => void change(() => api.startBattle(id))}>Start battle</Button>}</>}
+        {phase === 'LOBBY' && <><Button variant="secondary" size="sm" onClick={() => void copyInvite()}>Copy invitation link</Button><Button loading={busy} onClick={() => {
+          if (my?.ready) screen.exit();
+          else void screen.enter();
+          void change(() => api.setBattleReady(id, !my?.ready));
+        }}>{my?.ready ? 'Not ready' : 'Ready'}</Button>{room.hostId === session.userId && <Button loading={busy} disabled={room.players.length < 2 || room.players.some((p) => !p.ready)} onClick={() => { void screen.enter(); void change(() => api.startBattle(id)); }}>Start battle</Button>}</>}
         {phase === 'LOBBY' && <Button className="ml-auto" variant={host ? "danger" : "secondary"} disabled={busy} onClick={() => void exitLobby(host)}>{host ? 'Close lobby' : 'Leave lobby'}</Button>}
         {phase === 'COUNTDOWN' && <p className="ml-auto font-semibold text-accent" role="status">Starting in {seconds}…</p>}
         {phase === 'LIVE' && <p className="num ml-auto font-semibold text-text-hi" role="timer" aria-label="Time remaining">{time(seconds)} remaining</p>}
         {phase === 'FINISHED' && <p className="ml-auto font-semibold text-accent" role="status">{room.state !== 'FINISHED' || room.pendingSubmissions ? 'Time is up · judging queued submissions…' : winners.length ? `${winners.map((p) => p.name).join(' & ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}` : 'Battle finished · no accepted solutions'}{room.ranked && phase === 'FINISHED' && room.state === 'FINISHED' && !room.pendingSubmissions && <span className="block text-xs font-normal text-muted">{!room.rated ? 'Updating ratings…' : room.players.some((p) => p.ratingChange !== null) ? 'Ratings updated' : 'Unrated · nobody solved'}</span>}</p>}
       </div>
+      {phase !== 'FINISHED' && <p className="mt-3 text-sm text-text">
+        {!screen.supported ? 'Fullscreen is unavailable here.' : phase === 'LOBBY' ? 'Ready opens fullscreen.' : 'Stay in fullscreen.'} During play, leaving fullscreen or switching tabs or windows alerts the other players.
+      </p>}
+      {screen.message && <p role="alert" className="mt-2 text-sm text-danger">{screen.message}</p>}
       <p className="mt-3 text-xs text-muted">{phase === 'LOBBY' ? 'Share the code or invitation link. Joining resets readiness so everyone can see the final lineup.' : 'Each solved question earns 100 points minus 10 per hint used on it. Ties go to whoever reached the score first, excluding judge time.'}{room.ranked && ' Ranked: ratings move once the room finishes and every queued submission is judged.'}</p>
     </Panel>
     <Panel className="mb-4 overflow-x-auto"><h2 className="mb-3 font-semibold text-text-hi">{phase === 'LOBBY' ? 'Players' : 'Scoreboard'}</h2>
+      {room.players.map(p => p.focusAlert && <p key={p.id} className="mt-2 text-sm text-amber-200">
+        {p.name} · {p.focusAlert.count} screen {p.focusAlert.count === 1 ? 'alert' : 'alerts'} · Last {p.focusAlert.reason === 'fullscreen' ? 'left fullscreen' : 'switched away'} at {new Date(p.focusAlert.at).toLocaleTimeString()}
+      </p>)}
       <table className="w-full text-left text-sm"><thead className="text-xs text-muted"><tr><th className="pb-2">Player</th><th className="pb-2">{phase === 'LOBBY' ? 'Ready' : 'Score'}</th><th className="pb-2">Submission</th><th className="pb-2">Solve time</th>{room.ranked && <th className="pb-2">Rating</th>}</tr></thead><tbody>{room.players.map((p) => <tr key={p.id} className="border-t border-line"><td className="py-3">{p.name}{p.isYou ? ' (you)' : ''}{p.id === room.hostId ? ' · host' : ''}</td><td>{phase === 'LOBBY' ? p.ready ? 'Ready' : 'Waiting' : `${p.score} pts · ${p.solvedCount}/${room.problemCount} solved`}</td><td>{p.lastVerdict ? <VerdictLabel value={p.lastVerdict} /> : '—'}</td><td className="num">{p.elapsedSec === null ? '—' : time(p.elapsedSec)}</td>{room.ranked && <td><RatingCell player={p} /></td>}</tr>)}</tbody></table>
       <p className="mt-2 text-xs text-muted">Updates automatically every few seconds. Refreshing or reconnecting restores your room.</p>
     </Panel>
@@ -222,5 +258,6 @@ export function BattleRoom() {
       </div>
       <Panel className="mt-4"><h2 className="mb-3 font-semibold text-text-hi">Your submissions · {phase === 'FINISHED' ? 'post-match review' : 'this question'}</h2>{!attempts.length && <p className="text-sm text-muted">Your own submissions will appear here. Sample runs do not score.</p>}{attempts.map((s) => <details key={s.id} className="rule py-3 text-sm"><summary className="cursor-pointer">{s.mode === 'SAMPLES' ? 'Samples · ' : ''}{s.language} · {s.verdict.replaceAll('_',' ')} · {s.testsPassed}/{s.totalTests} tests · {s.executionTimeMs}ms{s.memoryKb != null ? ` · ${(s.memoryKb / 1024).toFixed(1)}MB` : ''}</summary><pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-sm bg-surface p-3 text-xs">{s.sourceCode}</pre></details>)}</Panel>
     </>}
+    </div>
   </Page>;
 }

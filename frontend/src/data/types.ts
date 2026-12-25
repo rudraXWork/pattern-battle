@@ -152,6 +152,7 @@ export type BattleState =
   | "FINISHED";
 
 export interface BattlePlayer {
+  focusAlert?: { count: number; reason: 'fullscreen' | 'away'; at: string };
   id: string;
   name: string;
   handle: string;

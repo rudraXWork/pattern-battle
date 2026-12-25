@@ -84,6 +84,7 @@ export const api = {
   getLeaderboard: (limit = 50) => request<Leaderboard>(`/leaderboard?limit=${limit}`),
   getRatingHistory: () => request<RatingChange[]>('/ratings/history'),
   joinBattle: (code: string) => request<Battle>('/battles/join', { method: 'POST', body: body({ code }) }),
+  reportBattleFocus: (id: string, reason: 'fullscreen' | 'away') => request<void>(`/battles/${pathId(id)}/focus`, { method: 'POST', body: body({ reason }), keepalive: true }),
   setBattleReady: (id: string, ready: boolean) => request<Battle>(`/battles/${pathId(id)}/ready`, { method: 'PUT', body: body({ ready }) }),
   startBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}/start`, { method: 'POST' }),
   getBattleProblem: (id: string, problemId: string) => request<Problem>(`/battles/${pathId(id)}/problem?problemId=${pathId(problemId)}`),

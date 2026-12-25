@@ -87,6 +87,8 @@ test('four-player private battles, isolated scores, deadlines, queue limits and 
   await Promise.all(players.map((p) => call(`/battles/${room.id}/ready`, p, 'PUT', {ready:true})));
   const started = await call(`/battles/${room.id}/start`, host, 'POST', {});
   assert.equal(started.state,'COUNTDOWN');
+  const focus = `/battles/${room.id}/focus`;
+  await call(focus,host,'POST',{reason:'away'},409);
   const otherView = await call(`/battles/${room.id}`, players[1]);
   assert.equal(otherView.startsAt,started.startsAt); assert.equal(otherView.endsAt,started.endsAt);
   await submit(host,python,'PYTHON',room.id,'SUBMIT',409);
@@ -94,6 +96,16 @@ test('four-player private battles, isolated scores, deadlines, queue limits and 
   const live = await call(`/battles/${room.id}`,host); assert.equal(live.state,'LIVE');
   await call(`/battles/${room.id}/ready`,host,'PUT',{ready:false},409);
   await call('/battles/join',outsider,'POST',{code:room.code},409);
+  await call(focus,outsider,'POST',{reason:'away'},404);
+  await call(focus,host,'POST',{reason:'away',userId:players[1].user.id},422);
+  await call(focus,host,'POST',{reason:'fullscreen'},204);
+  await call(focus,host,'POST',{reason:'away'},204);
+  const view = await call(`/battles/${room.id}`,players[1]);
+  const alert = view.players.find(p => p.id === host.user.id).focusAlert;
+  assert.equal(alert.count,1);
+  assert.equal(alert.reason,'fullscreen');
+  assert.ok(Date.parse(alert.at));
+  assert.ok(view.players.filter(p => p.id !== host.user.id).every(p => !p.focusAlert));
   const question = await call(`/battles/${room.id}/problem`,players[1]);
   assert.equal(question.id,problemId); assert.equal('hidden' in question,false);
   await submit(outsider,python,'PYTHON',room.id,'SUBMIT',404);
@@ -117,6 +129,7 @@ test('four-player private battles, isolated scores, deadlines, queue limits and 
   const results = await Promise.all(submissions.map((job,i)=>done(job,players[i])));
   assert.equal((await done(duplicateSolve,host)).verdict,'ACCEPTED');
   assert.deepEqual(results.map((r)=>r.verdict),['ACCEPTED','ACCEPTED','ACCEPTED','ACCEPTED']);
+  await call(focus,host,'POST',{reason:'away'},409);
   const finished = await call(`/battles/${room.id}`,host);
   assert.equal(finished.state,'FINISHED'); assert.equal(finished.pendingSubmissions,0);
   assert.equal(finished.players.find((p)=>p.id===host.user.id).score,90);
