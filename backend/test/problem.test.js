@@ -32,3 +32,11 @@ test('samples and stored hidden cases are reproducible', async () => {
   const stored = JSON.parse(await readFile(new URL('tests/hidden.json',dir),'utf8'));
   assert.deepEqual(stored,makeCases());
 });
+
+test('graded questions include reference time and extra space', async () => {
+  const { packages } = await loadCatalog();
+  for (const { problem } of packages) {
+    assert.match(problem.referenceComplexity.time, /^O\(/);
+    assert.match(problem.referenceComplexity.space, /^O\(/);
+  }
+});

@@ -71,7 +71,8 @@ export function JudgePanel({
   eventId?: string;
   disabled?: boolean;
 }) {
-  const { preferences } = useAppState();
+  const { preferences, session } = useAppState();
+  const blocked = disabled || !session.canJudge;
   const [stage, setStage] = useState<Verdict | null>(null);
   const [result, setResult] = useState<Submission | null>(null);
   const [running, setRunning] = useState(false);
@@ -79,7 +80,7 @@ export function JudgePanel({
   const [samples, setSamples] = useState(false);
 
   async function submit(mode: "SAMPLES" | "SUBMIT" = "SUBMIT") {
-    if (disabled) return;
+    if (blocked) return;
     setRunning(true);
     setResult(null);
     setError("");
@@ -137,13 +138,14 @@ export function JudgePanel({
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3">
         <span className="num text-[11.5px] text-muted">{problem.source === "DRAFT" ? "Draft · sample checks only" : "stdin / stdout"} &middot; {languages[language].label}</span>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" icon={<PlayIcon size={13} />} disabled={running || disabled} onClick={() => void submit("SAMPLES")}>
+          <Button variant="secondary" size="sm" icon={<PlayIcon size={13} />} disabled={running || blocked} onClick={() => void submit("SAMPLES")}>
             Run samples
           </Button>
-          {problem.source !== "DRAFT" && <Button size="sm" onClick={() => void submit()} disabled={disabled} loading={running}>Submit</Button>}
+          {problem.source !== "DRAFT" && <Button size="sm" onClick={() => void submit()} disabled={blocked} loading={running}>Submit</Button>}
         </div>
       </div>
 
+      {!session.canJudge && <p className="px-4 pb-3 text-xs text-muted">Private demo · Sign in with a verified email invited by the host to run code.</p>}
       {error && <p role="alert" className="border-t border-line px-4 py-3 text-sm text-danger">{error}</p>}
       {(stage || result) && (
         <div className={cn("shrink-0 border-t border-line px-4 py-3.5", compact && "py-3")}>
@@ -177,6 +179,11 @@ export function JudgePanel({
                   Peak memory: {result.memoryKb == null ? "Unavailable" : `${(result.memoryKb / 1024).toFixed(1)}MB`}
                 </span>
               </div>
+              {!samples && result.verdict === "ACCEPTED" && problem.referenceComplexity && (
+                <p className="text-xs text-muted">
+                  Reference solution · {problem.referenceComplexity.time} time · {problem.referenceComplexity.space} extra space
+                </p>
+              )}
               {result.results && (
                 <div className="flex flex-wrap gap-1">
                   {result.results.map((t) => (

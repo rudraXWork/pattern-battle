@@ -18,9 +18,9 @@ const primaryNav = [
   { to: "/doubts", label: "Doubts" },
 ];
 
-export function Logo({ compact = false }: { compact?: boolean }) {
+export function Logo({ compact = false, to = "/dashboard" }: { compact?: boolean; to?: string }) {
   return (
-    <Link to="/dashboard" className="flex shrink-0 items-center gap-2.5">
+    <Link to={to} className="flex shrink-0 items-center gap-2.5">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
         <path
           d="M4 12L10 6M4 12L10 18M20 12L14 6M20 12L14 18"
@@ -32,7 +32,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       </svg>
       {!compact && (
         <span className="text-[15px] font-bold tracking-[-0.01em] text-text-hi">
-          Pattern Battle
+          AlgoClash
         </span>
       )}
     </Link>

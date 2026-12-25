@@ -1,3 +1,4 @@
+import { mailbox } from '../mailbox.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +14,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 test('four-player private battles, isolated scores, deadlines, queue limits and worker recovery', { timeout: 240000 }, async (t) => {
   process.env.JUDGE_QUEUE_LIMIT = '8'; // exercise the global cap with a small value
   await initialize();
-  const server = createApp().listen(0, '127.0.0.1');
+  const mail = mailbox();
+  const server = createApp(mail).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const startWorker = () => spawn(process.execPath, ['judge/src/worker.js'], { stdio: ['ignore','ignore','inherit'] });
@@ -49,7 +51,7 @@ test('four-player private battles, isolated scores, deadlines, queue limits and 
       return ['PENDING','RUNNING'].includes(row.verdict) ? null : row;
     }, 'submission');
   }
-  for (let i=0; i<5; i++) users.push(await call('/auth/register', null, 'POST', { displayName:`Battle Player ${i}`, email:`battle-${randomUUID()}@example.test`, password:'test-only-password' }, 201));
+  for (let i=0; i<5; i++) users.push(await call('/auth/register', null, 'POST', await mail.registration(call, { displayName:`Battle Player ${i}`, email:`battle-${randomUUID()}@example.test`, password:'test-only-password' }), 201));
   const guest = await call('/auth/guest', null, 'POST', {}, 201); users.push(guest);
   await waitFor(async () => (await call('/health')).judge === 'ready', 'worker ready');
   const host = users[0];
@@ -145,6 +147,65 @@ test('four-player private battles, isolated scores, deadlines, queue limits and 
   assert.equal(afterDeadline.players[0].score,100);
   t.diagnostic('The server rejects late submissions and counts on-time jobs that finish judging after the deadline.');
 
+  {
+    const friend = players[1];
+    const draw = (problemCount, status=201) => call('/battles', host, 'POST', { patternId:'p-two-pointers', problemCount, durationMin:5, ranked:true }, status);
+    await draw(4, 422);
+    await call('/battles', host, 'POST', {patternId:'p-stacks', problemCount:3, durationMin:5}, 422);
+    for (const count of [1,2]) {
+      const lobby = await draw(count);
+      assert.equal(lobby.problems.length, count);
+      const path = '/battles/' + lobby.id;
+      await call('/battles/join', friend, 'POST', { code:lobby.code });
+      await call(path+'/close', friend, 'POST', {}, 403);
+      await call(path+'/ready', host, 'PUT', { ready:true });
+      await call(path+'/leave', friend, 'POST', {}, 204);
+      assert.equal((await call(path, host)).players[0].ready, false);
+      await call('/battles/join', friend, 'POST', { code:lobby.code });
+      await call(path+'/close', host, 'POST', {}, 204);
+      await call('/battles/join', friend, 'POST', { code:lobby.code }, 404);
+    }
+    const match = await draw(3);
+    const path = '/battles/' + match.id;
+    const otherView = await call('/battles/join', friend, 'POST', {code:match.code});
+    assert.deepEqual(match.problems, otherView.problems);
+    const ids = match.problems.map(p => p.id);
+    assert.equal(new Set(ids).size, 3);
+    for (const player of [host,friend]) await call(path+'/ready',player,'PUT',{ready:true});
+    await call(path+'/start',host,'POST',{});
+    await call(path+'/close',host,'POST',{},409);
+    await call(path+'/leave',friend,'POST',{},409);
+    await waitFor(async () => (await call(path,host)).state === 'LIVE', 'three-question start');
+    await call(path+'/problem?problemId=signal-towers',host,'GET',undefined,422);
+    await call(path+'/hints',host,'POST',{problemId:ids[1],revealed:1});
+    assert.equal((await call(path+'/problem?problemId='+ids[1],host)).hints.length,1);
+    assert.equal((await call(path+'/problem?problemId='+ids[0],host)).hints.length,0);
+    assert.equal((await call(path+'/problem?problemId='+ids[1],friend)).hints.length,0);
+    const solutions = {
+      'relay-pair-budget': python,
+      'demo-125': "s=''.join(c.lower() for c in input() if c.isalnum())\nprint(str(s==s[::-1]).lower())",
+      'mirror-gates': "s=input()\ni,j=0,len(s)-1\nwhile i<j and s[i]==s[j]: i+=1; j-=1\na,b=s[i:j],s[i+1:j+1]\nprint('YES' if a==a[::-1] or b==b[::-1] else 'NO')",
+      'dock-shuttles': "n,k=map(int,input().split())\na=list(map(int,input().split()))\ni,j=0,n-1\nwhile i<=j:\n if a[i]+a[j]<=k: i+=1\n j-=1\nprint(n-1-j)",
+    };
+    for (const [i,q] of ids.entries()) {
+      await Promise.all([host,friend].map(async player => {
+        const job = await call('/submissions',player,'POST',{problemId:q,sourceCode:solutions[q],language:'PYTHON',battleId:match.id,mode:'SUBMIT'},202);
+        assert.equal((await done(job,player)).verdict,'ACCEPTED',q);
+      }));
+      const view = await call(path,host);
+      assert.equal(view.state,i===2 ? 'FINISHED' : 'LIVE');
+      assert.ok(view.players.every(p => p.solvedCount === i+1));
+      assert.equal(view.problems.filter(p => p.solved).length,i+1);
+      assert.equal(view.players.find(p => p.isYou).score,100*(i+1)-(i ? 10 : 0));
+      if (i===2) {
+        assert.deepEqual(view.winnerIds,[friend.user.id]);
+        assert.equal(view.rated,true);
+        assert.ok(view.players.find(p => p.id === friend.user.id).ratingChange > 0);
+      }
+    }
+    t.diagnostic('Lobby exit, fixed draws, independent hints, scoring and three-question finish passed.');
+
+  }
   const queued = [];
   for (let i=0;i<8;i++) queued.push({owner:players[Math.floor(i/3)],job:await submit(players[Math.floor(i/3)],'while True: pass','PYTHON',undefined,'SAMPLES')});
   await submit(players[0],'print(6)','PYTHON',undefined,'SAMPLES',429);

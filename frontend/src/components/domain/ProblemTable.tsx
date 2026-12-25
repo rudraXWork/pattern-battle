@@ -35,7 +35,7 @@ export function ProblemTable({
   const scrollRef = useRef<HTMLDivElement>(null);
   const shouldVirtualize = virtualize ?? problems.length > 40;
   const open = (p: Problem) => {
-    if (p.source === "LEETCODE" && p.externalUrl) {
+    if (p.externalUrl) {
       window.open(p.externalUrl, "_blank", "noopener,noreferrer");
     } else {
       navigate(`/questions/${p.id}`);
@@ -125,12 +125,13 @@ function Row({
   onOpen: () => void;
   onToggleBookmark?: (id: string) => void;
 }) {
-  const external = problem.source === "LEETCODE";
+  const external = !!problem.externalUrl;
+  const provider = problem.source === "GFG" ? "GeeksforGeeks" : "LeetCode";
   return (
     <div
       role={external ? "link" : "button"}
       tabIndex={0}
-      title={external ? "Opens on LeetCode in a new tab" : undefined}
+      title={external ? `Opens on ${provider} in a new tab` : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -162,11 +163,12 @@ function Row({
           active ? "text-text-hi" : problem.solvedByMe ? "text-text" : "text-text",
         )}
       >
-        {external && (
+        {external && problem.externalNumber && (
           <span className="num mr-2 text-[11px] text-faint">{problem.externalNumber}.</span>
         )}
+        {problem.roadmapDay && <span className="num mr-2 text-[11px] text-muted">Day {problem.roadmapDay}</span>}
         {problem.title}
-        {external && <span className="num ml-2 text-[10.5px] text-dim">LeetCode</span>}
+        {external && <span className="num ml-2 text-[10.5px] text-dim">{provider}</span>}
         {problem.source === "DRAFT" && <span className="num ml-2 text-[10.5px] text-dim">Sample only</span>}
         {problem.attempts > 0 && !problem.solvedByMe && (
           <span className="num ml-2 text-[11px] text-faint">

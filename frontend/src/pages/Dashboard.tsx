@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRightIcon,
-  CalendarBlankIcon,
   CheckIcon,
   FireIcon,
   MedalIcon,
@@ -27,7 +26,6 @@ import type {
   ActivityEntry,
   Battle,
   Difficulty,
-  OrgEvent,
   Problem,
   UserStats,
 } from "@/data/types";
@@ -41,7 +39,6 @@ export function Dashboard() {
   const [stats, setStats] = useState<UserStats | null>(null);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [problems, setProblems] = useState<Problem[]>([]);
-  const [events, setEvents] = useState<OrgEvent[]>([]);
   const [battles, setBattles] = useState<Battle[]>([]);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
 
@@ -50,14 +47,12 @@ export function Dashboard() {
       api.getStats(),
       api.getActivity(),
       api.getProblems(),
-      api.getEvents(),
       api.getBattles(),
       api.getAchievements(),
-    ]).then(([s, a, p, e, b, ac]) => {
+    ]).then(([s, a, p, b, ac]) => {
       setStats(s);
       setActivity(a);
       setProblems(p);
-      setEvents(e);
       setBattles(b);
       setAchievements(ac);
     });
@@ -65,8 +60,9 @@ export function Dashboard() {
 
   const ownProblems = problems.filter((p) => p.source === "OWN");
   const nextProblem = ownProblems.find((p) => !p.solvedByMe && p.patternId === "p-two-pointers");
+  const focus = nextProblem ?? ownProblems[0];
+  const focusProblems = ownProblems.filter(p => p.patternId === focus?.patternId);
   const recommended = ownProblems.filter((p) => !p.solvedByMe).slice(0, 4);
-  const upcomingEvent = events.find((e) => e.registered);
   const openBattle = battles[0];
 
   return (
@@ -75,11 +71,14 @@ export function Dashboard() {
         title={stats ? `Welcome back, ${stats.displayName}` : "Welcome back"}
         subtitle="Practice original problems and track the results of your submitted code."
         action={
-          nextProblem && (
-            <ButtonLink to={`/questions/${nextProblem.id}`} iconRight={<ArrowRightIcon size={14} />}>
-              Continue with {nextProblem.title}
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/questions" variant="secondary" iconRight={<ArrowRightIcon size={14} />}>
+              Solve a problem
             </ButtonLink>
-          )
+            <ButtonLink to="/battlegrounds" icon={<SwordIcon size={16} />}>
+              Battle a friend
+            </ButtonLink>
+          </div>
         }
       />
 
@@ -137,12 +136,12 @@ export function Dashboard() {
             <div className="flex flex-col gap-4 p-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[15px] font-semibold text-text-hi">Two Pointers</p>
+                  <p className="text-[15px] font-semibold text-text-hi">{focus?.patternName ?? "DSA roadmap"}</p>
                   <p className="mt-0.5 text-[12.5px] text-muted">
-                    Converging and trailing index pairs
+                    Graded practice
                   </p>
                 </div>
-                <span className="num shrink-0 text-[12px] text-faint">{problems.filter((p) => p.patternId === "p-two-pointers" && p.solvedByMe).length} / {problems.filter((p) => p.patternId === "p-two-pointers").length} solved</span>
+                <span className="num shrink-0 text-[12px] text-faint">{focusProblems.filter(p => p.solvedByMe).length} / {focusProblems.length} solved</span>
               </div>
               <ProgressLine value={stats && stats.totalProblems ? stats.solved / stats.totalProblems : 0} />
 
@@ -257,30 +256,8 @@ export function Dashboard() {
         </Panel>
 
         <Panel flush>
-          <PanelHeader
-            title="Registered event"
-            action={
-              <Link to="/events" className="text-[11px] text-muted hover:text-accent">
-                Browse
-              </Link>
-            }
-          />
-          {upcomingEvent ? (
-            <div className="flex flex-col gap-3 p-4">
-              <div className="flex items-center gap-2">
-                <CalendarBlankIcon size={15} className="text-accent" />
-                <span className="line-clamp-2 text-[13.5px] text-text-hi">{upcomingEvent.title}</span>
-              </div>
-              <p className="text-[12.5px] text-muted">
-                {upcomingEvent.host.name} &middot; {relativeTime(upcomingEvent.startsAt)}
-              </p>
-              <ButtonLink to="/events" variant="secondary" size="sm">
-                Event details
-              </ButtonLink>
-            </div>
-          ) : (
-            <div className="p-4 text-[13px] text-muted">Nothing registered yet.</div>
-          )}
+          <PanelHeader title="Events" />
+          <div className="p-4 text-[13px] text-muted">Contests and workshops are coming soon.</div>
         </Panel>
 
         <Panel flush>

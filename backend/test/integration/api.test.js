@@ -1,3 +1,4 @@
+import { mailbox } from '../mailbox.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +11,8 @@ import { loadCatalog } from '../../../problems/catalog.js';
 
 test('accounts, owned jobs, real judging, persistent progress and community writes', { timeout: 180000 }, async (t) => {
   await initialize();
-  const server = createApp().listen(0,'127.0.0.1');
+  const mail = mailbox();
+  const server = createApp({ ...mail, eventsEnabled: true }).listen(0,'127.0.0.1');
   await once(server,'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const worker = spawn(process.execPath,['judge/src/worker.js'],{ stdio: ['ignore','ignore','inherit'] });
@@ -46,10 +48,10 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
   }
   const email = `test-${randomUUID()}@example.test`;
   const credentials={ displayName:'Integration Tester', email, password:'test-only-password' };
-  const a=await call('/auth/register',null,'POST',credentials,201); users.push(a.user.id);
-  const b=await call('/auth/register',null,'POST',{...credentials,email:`other-${email}`},201); users.push(b.user.id);
+  const a=await call('/auth/register', null, 'POST', await mail.registration(call, credentials), 201); users.push(a.user.id);
+  const b=await call('/auth/register', null, 'POST', await mail.registration(call, {...credentials,email:`other-${email}`}), 201); users.push(b.user.id);
   const guest=await call('/auth/guest',null,'POST',{},201); users.push(guest.user.id);
-  await call('/auth/register',null,'POST',credentials,409);
+  await call('/auth/register',null,'POST',credentials,422);
   await call('/auth/login',null,'POST',{email,password:'wrong-password'},401);
   await call('/auth/me',null,'GET',undefined,401);
   const token=a.token;
@@ -120,7 +122,7 @@ test('accounts, owned jobs, real judging, persistent progress and community writ
   for (const r of accepted.results) { assert.equal('input' in r,false); assert.equal('expected' in r,false); }
   await call(`/submissions/${accepted.id}`,b.token,'GET',undefined,404);
   let stats=await call('/stats',token); assert.equal(stats.solved,1); assert.equal(stats.xp,40);
-  assert.equal((await call('/patterns',token)).find((p)=>p.id==='p-two-pointers').status,'MASTERED');
+  assert.equal((await call('/patterns',token)).find((p)=>p.id==='p-two-pointers').status,'IN_PROGRESS');
   const wrong=await submit('public class Main { public static void main(String[] a) { System.out.println(123); } }');
   assert.equal(wrong.verdict,'WRONG_ANSWER');
   const memory=await submit('public class Main { public static void main(String[] a) { var list=new java.util.ArrayList<byte[]>(); while(true) list.add(new byte[1000000]); } }');

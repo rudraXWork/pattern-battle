@@ -1,0 +1,21 @@
+[Unit]
+Description=AlgoClash restricted pilot judge
+Requires=docker.service
+After=docker.service network-online.target algoclash-api.service
+
+[Service]
+User=algojudge
+SupplementaryGroups=docker
+WorkingDirectory=/srv/algoclash
+EnvironmentFile=/etc/algoclash/db.env
+Environment=NODE_ENV=production JUDGE_CONCURRENCY=1
+ExecStart=/usr/bin/node judge/src/worker.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=150
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

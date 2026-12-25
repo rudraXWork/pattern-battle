@@ -23,7 +23,7 @@ export function About() {
           underneath it.
         </p>
         <p>
-          Pattern Battle is built the other way round. The unit is the pattern, not the problem.
+          AlgoClash is built the other way round. The unit is the pattern, not the problem.
           Two Pointers is a thing you learn, practise until you recognise it cold, and then get
           tested on under pressure. The roadmap exists so you always know which pattern you are on
           and what it unlocks.
@@ -31,14 +31,11 @@ export function About() {
       </div>
 
       <h2 className="mt-10 mb-3 text-[15px] font-semibold text-text-hi">
-        Why the problems are ours
+        How practice works
       </h2>
       <p className="text-[13.5px] leading-relaxed text-muted">
-        Every public problem on the platform is written by us: the statement, the constraints, the
-        samples, the hints, the editorial, the generators and every hidden test. We use existing
-        competitive programming material only to understand which algorithmic skill is worth
-        teaching, never as text to rewrite. That is slower, and it is the only way the difficulty
-        labels and the test coverage mean anything.
+        The roadmap links to LeetCode and GeeksforGeeks for extra practice.
+        AlgoClash challenges run in our editor. Only questions with hidden tests are eligible for battles.
       </p>
 
       <h2 className="mt-10 mb-3 text-[15px] font-semibold text-text-hi">

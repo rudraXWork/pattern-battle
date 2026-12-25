@@ -1,0 +1,20 @@
+[Unit]
+Description=AlgoClash HTTPS and static site
+After=network-online.target algoclash-api.service
+Wants=network-online.target
+
+[Service]
+User=algoweb
+StateDirectory=algoweb
+Environment=HOME=/var/lib/algoweb
+ExecStart=/usr/local/bin/caddy run --config /srv/algoclash/deploy/aws/Caddyfile --adapter caddyfile
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

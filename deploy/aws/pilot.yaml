@@ -1,0 +1,165 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AlgoClash private pilot on EC2 and encrypted PostgreSQL
+Parameters:
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  WebAccess:
+    Type: String
+    Default: Closed
+    AllowedValues: [Closed, Open]
+Conditions:
+  Serving: !Equals [!Ref WebAccess, Open]
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.47.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+  Internet:
+    Type: AWS::EC2::InternetGateway
+  Gateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref Internet
+  WebSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: 10.47.0.0/24
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+  Outbound:
+    Type: AWS::EC2::Route
+    DependsOn: Gateway
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Internet
+  Association:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref Routes
+      SubnetId: !Ref WebSubnet
+  PrivateA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: 10.47.1.0/24
+  PrivateB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: 10.47.2.0/24
+  WebGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: No SSH or direct API access
+      VpcId: !Ref Network
+  Https:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: Serving
+    Properties:
+      GroupId: !Ref WebGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: 0.0.0.0/0
+  Http:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: Serving
+    Properties:
+      GroupId: !Ref WebGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      CidrIp: 0.0.0.0/0
+  DBGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL from application host only
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - SourceSecurityGroupId: !Ref WebGroup
+          IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+  Subnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private database subnets
+      SubnetIds: [!Ref PrivateA, !Ref PrivateB]
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: '17'
+      DBInstanceClass: db.t4g.micro
+      DBName: algoclash
+      MasterUsername: bootstrap_admin
+      ManageMasterUserPassword: true
+      AllocatedStorage: '20'
+      StorageType: gp3
+      StorageEncrypted: true
+      BackupRetentionPeriod: 1
+      PubliclyAccessible: false
+      MultiAZ: false
+      AvailabilityZone: !Select [0, !GetAZs '']
+      DBSubnetGroupName: !Ref Subnets
+      VPCSecurityGroups: [!Ref DBGroup]
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+  Host:
+    Type: AWS::EC2::Instance
+    DependsOn: [Outbound, Association]
+    Properties:
+      ImageId: !Ref Image
+      InstanceType: t3.small
+      IamInstanceProfile: !Ref Profile
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      CreditSpecification: {CPUCredits: standard}
+      SubnetId: !Ref WebSubnet
+      SecurityGroupIds: [!Ref WebGroup]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {Encrypted: true, VolumeSize: 30, VolumeType: gp3, DeleteOnTermination: true}
+      Tags: [{Key: Name, Value: algoclash-pilot}]
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: Gateway
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Host
+Outputs:
+  AddressForDns:
+    Value: !Ref Address
+  SessionManagerTarget:
+    Value: !Ref Host
+  PostgresHost:
+    Value: !GetAtt Database.Endpoint.Address
+  AdminSecretArn:
+    Value: !GetAtt Database.MasterUserSecret.SecretArn

@@ -9,7 +9,7 @@
 @import "@fontsource/jetbrains-mono/600.css";
 
 /*
-  Pattern Battle design tokens.
+  AlgoClash design tokens.
   Source of truth: Direction A on the design canvas (Console + Arena merge).
   Dark is the only theme shipped in v1. Every color below is a variable so a
   light theme is a token swap, not a rewrite.

@@ -17,7 +17,18 @@ export async function checkPassword(password, hash) {
   return timingSafeEqual(Buffer.from(key, 'hex'), actual);
 }
 
-export const identity = (u) => ({ id: u.id, username: u.username, displayName: u.display_name, email: u.email, guest: u.guest });
+export function canJudge(user, env = process.env) {
+  if (env.NODE_ENV !== 'production') return true;
+  if (user.guest || !user.verified_at || !user.email) return false;
+  return user.judge_invited === true;
+}
+
+export function requireJudge(req, res, next) {
+  if (!canJudge(req.user)) return res.status(403).json({ message: 'Ask the demo host to invite your verified email for coding and battles.' });
+  next();
+}
+
+export const identity = (u) => ({ id: u.id, username: u.username, displayName: u.display_name, email: u.email, guest: u.guest, canJudge: canJudge(u) });
 
 export async function sessionFor(user, db = { query }) {
   const token = randomBytes(32).toString('base64url');

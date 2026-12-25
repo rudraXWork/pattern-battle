@@ -1,6 +1,6 @@
 # Test a friend battle locally
 
-This milestone supports private rooms with one graded question and two to four registered players. Java 21, Python 3 and C++17 use the same Docker judge as practice. Any graded question can be chosen; the 75 sample-only drafts and external LeetCode links cannot be selected for a battle.
+This milestone supports private rooms with one to three graded questions and two to four registered players. Java 21, Python 3 and C++17 use the same Docker judge as practice. Any graded question can be chosen; the 75 sample-only drafts and external LeetCode links cannot be selected for a battle.
 
 ## Start the application
 
@@ -23,20 +23,20 @@ npm run dev --workspace frontend -- --host 127.0.0.1 --strictPort
 
 1. Open one normal browser window and one incognito/private window, or use two separate browsers.
 2. Sign into a different account in each. Two normal tabs share login storage and therefore represent the same player. Two incognito windows in the same private session may also share storage.
-3. Player One opens Battlegrounds, chooses the question and duration, then selects **Create room**.
+3. Player One opens Battlegrounds, chooses **Random by pattern** and a count (1–3), or selects one question manually, sets the total duration, then selects **Create room**.
 4. Share the 10-character room code or copy the invitation link. Player Two enters the code and selects **Join room**. An invitation preserves its code through login or registration.
-5. Both select **Ready**. The host selects **Start battle**. A new player joining the lobby resets readiness so the final lineup is visible to everyone.
-6. After the five-second countdown, both receive the same question and server-owned deadline. Each can choose a language, run samples and submit independently.
+5. Both select **Ready**. The host selects **Start battle**. Before the countdown, the host can close the lobby and invalidate its code. Other players can leave. Joining or leaving resets readiness.
+6. After the five-second countdown, both receive the same ordered set of questions and a shared deadline. Each can choose a language, run samples and submit independently.
 7. Watch the scoreboard update in both windows. Try a wrong answer in one window and a correct solution in the other. Only full accepted solutions score.
 8. Refresh either window: the room, current scores, personal code drafts and personal submission history are restored.
-9. When everyone solves or time expires, submissions close and the winner appears after already-admitted jobs finish. Personal submission source, verdict, execution time and memory remain available for review.
+9. When everyone solves every question or time expires, submissions close and the winner appears after already-admitted jobs finish. Personal submission source, verdict, execution time and memory remain available for review.
 
 ## Rules
 
-- One accepted solve is worth 100 points. Every room hint revealed deducts 10 points. Repeating a solve earns no additional points.
-- Ties on points use the time the first correct submission reached the server, to the second. Queue wait and execution time are excluded. Equal scores and times share the win.
+- One accepted solve is worth 100 points. Each hint on that question deducts 10 points from its score. Repeating a solve earns no additional points.
+- Ties on points use the latest of the first correct submission times across solved questions, to the second. Queue wait and execution time are excluded. Equal scores and times share the win.
 - Wrong answers, errors, sample runs, unrelated practice submissions and infrastructure failures earn no battle points.
-- The API rejects submissions before the start, after the deadline, from non-members or for a different question.
+- The API rejects submissions before the start, after the deadline, from non-members or for a question outside the assigned set.
 - An on-time submission is still judged after the deadline. The result stays provisional until outstanding jobs finish.
 - The queue admits at most three active submissions per player and `JUDGE_QUEUE_LIMIT` overall (default 100). A busy queue returns a message asking the player to wait.
 - Room membership and scores persist in PostgreSQL. Other players' source code and private test inputs/outputs are never included in the room response.
@@ -53,7 +53,7 @@ Tick **Ranked** when creating a room to make it count toward battle ratings. Cas
 - Time away widens RD by one Glicko-2 period per seven idle days, up to 350, so returning players move faster again.
 - `GET /api/leaderboard` lists rated players; `GET /api/ratings/history` returns your own changes; `/api/stats` includes `rating`, `ratingProvisional`, `ratedGames` and `ratingRank`.
 
-Known limits: the host chooses the question, and only one graded question exists, so ranked results are easy to farm between friends who have seen it. Ranked rooms should draw an unseen question before ratings are public.
+Hosts can choose a familiar question, and random draws can repeat questions from past rooms. Treat ratings as private practice results.
 
 ## Remote testing and hosting
 

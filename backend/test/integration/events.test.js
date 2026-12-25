@@ -1,3 +1,4 @@
+import { mailbox } from '../mailbox.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,8 @@ import { initialize, query, transaction, pool } from '../../src/db.js';
 // writes them, so this needs PostgreSQL but not Docker.
 test('organizer-run contest: approval, clock control, freeze, disqualification, confirm, publish, export', { timeout: 60000 }, async (t) => {
   await initialize();
-  const server = createApp().listen(0, '127.0.0.1');
+  const mail = mailbox();
+  const server = createApp({ ...mail, eventsEnabled: true }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const users = [];
@@ -37,7 +39,7 @@ test('organizer-run contest: approval, clock control, freeze, disqualification, 
     assert.equal(res.status, status, `${method} ${path}: ${text}`);
     return data;
   }
-  for (let i = 0; i < 5; i++) users.push(await call('/auth/register', null, 'POST', { displayName: `Contestant ${i}`, email: `event-${randomUUID()}@example.test`, password: 'test-only-password' }, 201));
+  for (let i = 0; i < 5; i++) users.push(await call('/auth/register', null, 'POST', await mail.registration(call, { displayName: `Contestant ${i}`, email: `event-${randomUUID()}@example.test`, password: 'test-only-password' }), 201));
   const [org, p1, p2, p3, late] = users;
   await query("INSERT INTO judge_workers(id,heartbeat_at) VALUES($1,now()+interval '1 hour')", [workerId]);
   const pid = 'relay-pair-budget';

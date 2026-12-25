@@ -66,8 +66,10 @@ async function loop() {
       }
       if (job.battle_id) {
         await db.query(`UPDATE battles b SET finished_at=clock_timestamp() WHERE b.id=$1 AND b.finished_at IS NULL
-          AND NOT EXISTS(SELECT 1 FROM battle_players bp WHERE bp.battle_id=b.id AND NOT EXISTS(
-            SELECT 1 FROM submissions s WHERE s.battle_id=b.id AND s.user_id=bp.user_id AND s.mode='SUBMIT' AND s.verdict='ACCEPTED'))`, [job.battle_id]);
+          AND NOT EXISTS(SELECT 1 FROM battle_players bp
+            CROSS JOIN unnest(array_prepend(b.problem_id,b.extra_problem_ids)) q(problem_id)
+            WHERE bp.battle_id=b.id AND NOT EXISTS(
+            SELECT 1 FROM submissions s WHERE s.battle_id=b.id AND s.problem_id=q.problem_id AND s.user_id=bp.user_id AND s.mode='SUBMIT' AND s.verdict='ACCEPTED'))`, [job.battle_id]);
       }
       // Notify only for practice submissions. Sample runs, battles and events show their verdicts on screen.
       if (job.mode === 'SUBMIT' && !job.battle_id && !job.event_id) await db.query('INSERT INTO notifications(id,user_id,data) VALUES($1,$2,$3)', [randomUUID(),job.user_id,{ kind: 'VERDICT', title: `${result.verdict.replaceAll('_',' ')}: ${job.data.title}`, body: `${result.testsPassed}/${result.totalTests} tests passed`, href: `/questions/${job.problem_id}` }]);

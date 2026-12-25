@@ -18,6 +18,8 @@
   ],
   "packages": [
     "two-pointers/easy/relay-pair-budget",
+    "two-pointers/easy/dock-shuttles",
+    "two-pointers/easy/mirror-gates",
     "sliding-window/easy/trail-battery",
     "hashmap-hashset/medium/steady-pace",
     "stacks/medium/signal-towers",

@@ -1,3 +1,4 @@
+import { mailbox } from '../mailbox.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -11,7 +12,8 @@ import { initialize, query, transaction, pool } from '../../src/db.js';
 // sandbox image (npm run setup:local).
 test('event submissions are judged by the real sandbox and scored on the leaderboard', { timeout: 300000 }, async (t) => {
   await initialize();
-  const server = createApp().listen(0, '127.0.0.1');
+  const mail = mailbox();
+  const server = createApp({ ...mail, eventsEnabled: true }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const worker = spawn(process.execPath, ['judge/src/worker.js'], { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -40,7 +42,7 @@ test('event submissions are judged by the real sandbox and scored on the leaderb
     while (Date.now() < end) { const r = await fn(); if (r) return r; await new Promise((ok) => setTimeout(ok, 1500)); }
     assert.fail(`Timed out: ${label}`);
   }
-  for (let i = 0; i < 4; i++) users.push(await call('/auth/register', null, 'POST', { displayName: `Judge Player ${i}`, email: `ej-${randomUUID()}@example.test`, password: 'test-only-password' }, 201));
+  for (let i = 0; i < 4; i++) users.push(await call('/auth/register', null, 'POST', await mail.registration(call, { displayName: `Judge Player ${i}`, email: `ej-${randomUUID()}@example.test`, password: 'test-only-password' }), 201));
   const [org, java, python, wrong] = users;
   await waitFor(async () => (await call('/health')).judge === 'ready', 'worker ready');
 

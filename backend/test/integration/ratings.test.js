@@ -1,3 +1,4 @@
+import { mailbox } from '../mailbox.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +11,8 @@ import { rateFinishedBattles } from '../../src/battles.js';
 // the worker writes them, so this runs anywhere PostgreSQL is available.
 test('ranked rooms apply Glicko-2 once, unranked rooms never move ratings', { timeout: 60000 }, async (t) => {
   await initialize();
-  const server = createApp().listen(0, '127.0.0.1');
+  const mail = mailbox();
+  const server = createApp(mail).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const users = [];
@@ -33,7 +35,7 @@ test('ranked rooms apply Glicko-2 once, unranked rooms never move ratings', { ti
     assert.equal(res.status, status, `${method} ${path}: ${JSON.stringify(data)}`);
     return data;
   }
-  for (let i = 0; i < 4; i++) users.push(await call('/auth/register', null, 'POST', { displayName: `Rated Player ${i}`, email: `rated-${randomUUID()}@example.test`, password: 'test-only-password' }, 201));
+  for (let i = 0; i < 4; i++) users.push(await call('/auth/register', null, 'POST', await mail.registration(call, { displayName: `Rated Player ${i}`, email: `rated-${randomUUID()}@example.test`, password: 'test-only-password' }), 201));
   await query('INSERT INTO judge_workers(id,heartbeat_at) VALUES($1,now())', [workerId]);
   const ratingOf = async (u) => (await query('SELECT rating,rating_rd,rated_games FROM users WHERE id=$1', [u.user.id])).rows[0];
 

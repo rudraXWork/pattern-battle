@@ -5,6 +5,7 @@
   "patternId": "p-binary-search",
   "patternName": "Binary Search",
   "difficulty": "MEDIUM",
+  "referenceComplexity": { "time": "O(n log(sum L))", "space": "O(1)" },
   "timeLimitMs": 2000,
   "memoryLimitMb": 128,
   "xp": 70,

@@ -21,7 +21,7 @@ function ReadyApp() {
     return () => { active = false; };
   }, [attempt]);
   if (ready) return <App />;
-  return <div className="flex min-h-screen items-center justify-center bg-bg p-6 text-text"><div className="max-w-md"><h1 className="text-xl font-semibold">Pattern Battle</h1><p className="mt-3">{error || "Connecting to the backend…"}</p>{error && <button className="mt-4 text-accent" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}</div></div>;
+  return <div className="flex min-h-screen items-center justify-center bg-bg p-6 text-text"><div className="max-w-md"><h1 className="text-xl font-semibold">AlgoClash</h1><p className="mt-3">{error || "Connecting to the backend…"}</p>{error && <button className="mt-4 text-accent" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}</div></div>;
 }
 
 createRoot(document.getElementById("root")!).render(

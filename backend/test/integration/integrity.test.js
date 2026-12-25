@@ -1,3 +1,4 @@
+import { mailbox } from '../mailbox.js';
 import test from 'node:test';
 process.env.PATTERN_CATALOG = 'original';
 import assert from 'node:assert/strict';
@@ -10,7 +11,8 @@ import { initialize, query, transaction, pool } from '../../src/db.js';
 // practice and new battles. Needs PostgreSQL only.
 test('hint texts stay private and contest questions are locked until results are published', { timeout: 60000 }, async (t) => {
   await initialize();
-  const server = createApp().listen(0, '127.0.0.1');
+  const mail = mailbox();
+  const server = createApp({ ...mail, eventsEnabled: true }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const users = [];
@@ -35,7 +37,7 @@ test('hint texts stay private and contest questions are locked until results are
     assert.equal(res.status, status, `${method} ${path}: ${JSON.stringify(data)}`);
     return data;
   }
-  for (let i = 0; i < 3; i++) users.push(await call('/auth/register', null, 'POST', { displayName: `Integrity ${i}`, email: `int-${randomUUID()}@example.test`, password: 'test-only-password' }, 201));
+  for (let i = 0; i < 3; i++) users.push(await call('/auth/register', null, 'POST', await mail.registration(call, { displayName: `Integrity ${i}`, email: `int-${randomUUID()}@example.test`, password: 'test-only-password' }), 201));
   const [org, player, friend] = users;
   await query("INSERT INTO judge_workers(id,heartbeat_at) VALUES($1,now()+interval '1 hour')", [workerId]);
 

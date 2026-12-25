@@ -21,6 +21,9 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+*.env
+*.pem
+*.key
 
 # Java compilation artifacts from judge development
 target/

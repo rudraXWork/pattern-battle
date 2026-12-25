@@ -1,0 +1,26 @@
+{
+  "id": "dock-shuttles",
+  "slug": "dock-shuttles",
+  "title": "Dock Shuttles",
+  "patternId": "p-two-pointers",
+  "patternName": "Two Pointers",
+  "difficulty": "EASY",
+  "referenceComplexity": { "time": "O(n)", "space": "O(1)" },
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "xp": 40,
+  "statementMd": "Each shuttle carries at most two people and has a weight limit. Print the minimum number of shuttles needed to transport everyone once.\n\n### Input\n\nRead n and the weight limit, then n weights in nondecreasing order. Both n and the limit are between 1 and 100000. Every weight is between 1 and the limit.",
+  "samples": [
+    {
+      "input": "4 5\n1 2 3 4\n",
+      "expected": "2\n"
+    },
+    {
+      "input": "4 4\n1 2 3 4\n",
+      "expected": "3\n"
+    }
+  ],
+  "hints": [
+    "Consider the heaviest remaining passenger. Can the lightest one travel with them?"
+  ]
+}

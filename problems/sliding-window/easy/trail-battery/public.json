@@ -5,6 +5,7 @@
   "patternId": "p-sliding-window",
   "patternName": "Sliding Window",
   "difficulty": "EASY",
+  "referenceComplexity": { "time": "O(n)", "space": "O(1)" },
   "timeLimitMs": 2000,
   "memoryLimitMb": 128,
   "xp": 40,

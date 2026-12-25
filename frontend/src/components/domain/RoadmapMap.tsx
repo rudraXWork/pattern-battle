@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { roadmapCount } from "@/data/leetcode";
 import type { Pattern } from "@/data/types";
 
 /**
@@ -301,7 +302,7 @@ function Node({
           />
         </div>
         <span className={cn("num text-[10.5px]", locked ? "text-dim" : "text-faint")}>
-          {pattern.solved}/{pattern.total}
+          {roadmapCount(pattern.id)} questions
         </span>
       </div>
     </div>
@@ -316,7 +317,7 @@ function HoverCard({ pattern }: { pattern: Pattern }) {
       <p className="num mt-2 text-[11px] text-faint">
         {pattern.status === "LOCKED"
           ? "Locked - finish the pattern before it"
-          : `${pattern.solved} of ${pattern.total} solved`}
+          : `${pattern.solved} of ${pattern.total} graded solved`}
         {pattern.milestone && ` · ${pattern.milestone}`}
       </p>
     </div>

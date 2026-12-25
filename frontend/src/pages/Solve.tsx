@@ -53,7 +53,7 @@ export function Solve() {
 
   if (missing) return <div className="p-8"><EmptyState title="That problem does not exist" body="It may have been retired, or the link is mistyped." /></div>;
   if (error) return <p role="alert" className="p-8 text-danger">{error}</p>;
-  if (problem?.source === "LEETCODE") return <ExternalProblem problem={problem} />;
+  if (problem?.externalUrl) return <ExternalProblem problem={problem} />;
 
   if (!problem) {
     return (
@@ -204,18 +204,19 @@ export function Solve() {
 }
 
 function ExternalProblem({ problem }: { problem: Problem }) {
+  const provider = problem.source === "GFG" ? "GeeksforGeeks" : "LeetCode";
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4 p-8">
       <Link to={`/questions?pattern=${problem.patternId}`} className="flex items-center gap-1.5 text-[12.5px] text-muted hover:text-text">
         <ArrowLeftIcon size={13} />{problem.patternName}
       </Link>
       <div className="flex flex-wrap items-baseline gap-3">
-        <h1 className="text-[17px] font-semibold text-text-hi"><span className="num mr-2 text-faint">{problem.externalNumber}.</span>{problem.title}</h1>
+        <h1 className="text-[17px] font-semibold text-text-hi">{problem.externalNumber && <span className="num mr-2 text-faint">{problem.externalNumber}.</span>}{problem.title}</h1>
         <DifficultyLabel value={problem.difficulty} />
       </div>
-      <p className="text-[13.5px] leading-relaxed text-text">This is a LeetCode practice link for {problem.patternName}. The statement and judge are on LeetCode, and solving it does not count toward progress here.</p>
+      <p className="text-[13.5px] leading-relaxed text-text">Practice {problem.patternName} on {provider}. External solves do not affect your graded progress here.</p>
       <a href={problem.externalUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 w-fit items-center gap-2 rounded-sm bg-accent px-4 text-[13px] font-semibold text-accent-ink">
-        Open on LeetCode <ArrowSquareOutIcon size={14} />
+        Open on {provider} <ArrowSquareOutIcon size={14} />
       </a>
     </div>
   );

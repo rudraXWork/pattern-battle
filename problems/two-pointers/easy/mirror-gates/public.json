@@ -1,0 +1,26 @@
+{
+  "id": "mirror-gates",
+  "slug": "mirror-gates",
+  "title": "Mirror Gates",
+  "patternId": "p-two-pointers",
+  "patternName": "Two Pointers",
+  "difficulty": "EASY",
+  "referenceComplexity": { "time": "O(n)", "space": "O(1)" },
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128,
+  "xp": 40,
+  "statementMd": "A gate code may lose at most one character. Print YES if the remaining code can read the same forwards and backwards, otherwise print NO.\n\n### Input\n\nOne string of 1 to 100000 lowercase English letters.",
+  "samples": [
+    {
+      "input": "abca\n",
+      "expected": "YES\n"
+    },
+    {
+      "input": "abc\n",
+      "expected": "NO\n"
+    }
+  ],
+  "hints": [
+    "At the first mismatch, try skipping either the left or right character."
+  ]
+}

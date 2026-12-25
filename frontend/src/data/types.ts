@@ -7,7 +7,7 @@
 
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 export type Language = "JAVA" | "PYTHON" | "CPP";
-export type ProblemSource = "OWN" | "DRAFT" | "LEETCODE";
+export type ProblemSource = "OWN" | "DRAFT" | "LEETCODE" | "GFG";
 
 export type Verdict =
   | "ACCEPTED"
@@ -53,6 +53,7 @@ export interface Problem {
   solvedByMe: boolean;
   bookmarked: boolean;
   attempts: number;
+  referenceComplexity?: { time: string; space: string };
   timeLimitMs: number;
   memoryLimitMb: number;
   statementMd: string;
@@ -64,6 +65,7 @@ export interface Problem {
   hintsRevealed?: number;
   xp: number;
   source: ProblemSource;
+  roadmapDay?: number;
   externalUrl?: string;
   externalNumber?: number;
 }
@@ -190,7 +192,7 @@ export interface Battle {
   pendingSubmissions: number;
   winnerIds: string[];
   players: BattlePlayer[];
-  problems: { id: string; title: string; difficulty: Difficulty }[];
+  problems: { id: string; title: string; difficulty: Difficulty; solved: boolean }[];
 }
 
 export interface LeaderboardEntry {
@@ -382,6 +384,7 @@ export type SessionStatus = "anonymous" | "guest" | "authenticated";
 
 export interface Session {
   status: SessionStatus;
+  canJudge: boolean;
   userId: string | null;
   email: string | null;
 }

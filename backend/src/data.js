@@ -86,9 +86,9 @@ export async function stats(user) {
 }
 
 export async function threads(userId = null) {
-  const { rows } = await query(`SELECT t.*,u.display_name,u.username,(SELECT coalesce(sum(value),0)::int FROM votes v WHERE v.thread_id=t.id) AS votes,(SELECT value FROM votes v WHERE v.thread_id=t.id AND v.user_id=$1) AS my_vote FROM threads t JOIN users u ON u.id=t.user_id ORDER BY t.created_at DESC`,[userId]);
+  const { rows } = await query(`SELECT t.*,u.display_name,u.username,(SELECT coalesce(sum(value),0)::int FROM votes v WHERE v.thread_id=t.id) AS votes,(SELECT value FROM votes v WHERE v.thread_id=t.id AND v.user_id=$1) AS my_vote FROM threads t LEFT JOIN users u ON u.id=t.user_id ORDER BY t.created_at DESC`,[userId]);
   const { rows: answers } = await query(`SELECT a.*,u.display_name,u.username,(SELECT coalesce(sum(value),0)::int FROM votes v WHERE v.answer_id=a.id) AS votes,(SELECT value FROM votes v WHERE v.answer_id=a.id AND v.user_id=$1) AS my_vote FROM answers a JOIN users u ON u.id=a.user_id ORDER BY a.created_at`,[userId]);
-  const author = (r) => ({ name: r.display_name, handle: r.username, reputation: 0 });
+  const author = (r) => ({ name: r.display_name ?? 'Deleted user', handle: r.username ?? '', reputation: 0 });
   return rows.map((t) => ({ id: t.id, title: t.title, body: t.body, tags: t.tags, author: author(t), votes: t.votes, myVote: t.my_vote ?? 0, views: 0, state: answers.some((a) => a.thread_id === t.id) ? 'ANSWERED' : 'OPEN', at: t.created_at.toISOString(), answers: answers.filter((a) => a.thread_id === t.id).map((a) => ({ id: a.id, body: a.body, author: author(a), votes: a.votes, myVote: a.my_vote ?? 0, accepted: a.accepted, at: a.created_at.toISOString() })) }));
 }
 

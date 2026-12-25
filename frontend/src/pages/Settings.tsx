@@ -21,7 +21,7 @@ import { cn } from "@/lib/cn";
  * difference immediately. Nothing here is a decorative toggle.
  */
 export function Settings() {
-  const { preferences, profile } = useAppState();
+  const { preferences, profile, session } = useAppState();
   const navigate = useNavigate();
   const [signOutOpen, setSignOutOpen] = useState(false);
 
@@ -102,17 +102,6 @@ export function Settings() {
             />
           }
         />
-        <Row
-          label="Event updates"
-          help="Confirmation when you register for an event."
-          control={
-            <Toggle
-              checked={preferences.notifyEvents}
-              onChange={(v) => void api.updatePreferences({ notifyEvents: v })}
-              label="Event updates"
-            />
-          }
-        />
       </Panel>
 
       <SectionTitle className="mt-8">Privacy</SectionTitle>
@@ -150,6 +139,8 @@ export function Settings() {
           </div>
         </div>
       </Panel>
+
+      {session.status === "authenticated" && <DeleteAccount email={session.email} />}
 
       <Modal
         open={signOutOpen}
@@ -229,5 +220,83 @@ function Toggle({
         )}
       />
     </button>
+  );
+}
+
+function DeleteAccount({ email }: { email: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [marketing, setMarketing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setSent(false);
+    setCode("");
+    setMarketing(false);
+    setError("");
+  }
+
+  async function submit(remove: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      if (remove) await api.auth.deleteAccount(code, marketing);
+      else {
+        await api.auth.requestDeletion();
+        setCode("");
+        setSent(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4">
+      <Panel flush>
+        <Row
+          label="Delete account"
+          help="Permanently remove your profile, code, progress and posts. This cannot be undone."
+          control={<Button variant="danger" size="sm" onClick={() => setOpen(true)}>Delete account</Button>}
+        />
+      </Panel>
+      <Modal
+        open={open}
+        onClose={close}
+        title="Permanently delete your account?"
+        description="You’ll be signed out everywhere. Your submissions, activity and drafts in this browser will be erased."
+        footer={
+          <>
+            <Button variant="ghost" disabled={busy} onClick={close}>Cancel</Button>
+            <Button variant="danger" loading={busy} disabled={busy || (sent && !/^\d{6}$/.test(code))} onClick={() => void submit(sent)}>
+              {sent ? "Permanently delete account" : "Email verification code"}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4 text-sm">
+          <p className="text-muted">Other players keep their replies and scores. Backups, email delivery records and drafts on other devices may remain.</p>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={marketing} disabled={busy} onChange={e => setMarketing(e.target.checked)} className="mt-1 accent-[var(--color-accent)]" />
+            Keep only my email for AlgoClash news and promotional offers (optional).
+          </label>
+          {sent ? (
+            <>
+              <Field label="Deletion code" helper={`Sent to ${email}. Expires in 10 minutes.`}>
+                <Input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ""))} />
+              </Field>
+              <button type="button" disabled={busy} className="self-start text-accent" onClick={() => void submit(false)}>Resend code</button>
+            </>
+          ) : <p>We’ll send a six-digit code to {email} before deleting anything.</p>}
+          {error && <p role="alert" className="text-danger">{error}</p>}
+        </div>
+      </Modal>
+    </div>
   );
 }

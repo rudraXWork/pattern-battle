@@ -1,0 +1,30 @@
+[
+  {
+    "input": "1 1\n1\n",
+    "expected": "1\n"
+  },
+  {
+    "input": "3 2\n1 1 1\n",
+    "expected": "2\n"
+  },
+  {
+    "input": "4 7\n4 4 4 4\n",
+    "expected": "4\n"
+  },
+  {
+    "input": "5 8\n1 2 3 4 8\n",
+    "expected": "3\n"
+  },
+  {
+    "input": "6 10\n1 1 2 8 9 10\n",
+    "expected": "4\n"
+  },
+  {
+    "input": "2 100000\n1 99999\n",
+    "expected": "1\n"
+  },
+  {
+    "input": "5 10\n5 5 5 5 5\n",
+    "expected": "3\n"
+  }
+]

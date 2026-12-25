@@ -97,7 +97,7 @@ async function setProblems(db, eventId, list) {
   await db.query('DELETE FROM event_problems WHERE event_id=$1', [eventId]);
   for (const [i, item] of list.entries()) {
     const { rows: [p] } = await db.query("SELECT data FROM problems WHERE id=$1 AND coalesce(data->>'source','OWN')='OWN'", [item.id]);
-    if (!p) fail(422, 'Events can only use graded Pattern Battle questions with hidden tests.');
+    if (!p) fail(422, 'Events can only use graded AlgoClash questions with hidden tests.');
     await db.query('INSERT INTO event_problems(event_id,problem_id,position,points) VALUES($1,$2,$3,$4)',
       [eventId, item.id, i + 1, item.points ?? DEFAULT_POINTS[p.data.difficulty] ?? 100]);
   }

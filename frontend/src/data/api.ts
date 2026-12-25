@@ -1,7 +1,7 @@
 import { request, getToken, ApiError } from './http';
 import { store } from './store';
 import * as auth from './auth';
-import { leetcodeProblems } from './leetcode';
+import { practiceList } from './leetcode';
 import type { Achievement, ActivityEntry, AppNotification, Battle, EventDetail, EventParticipant, EventStandings, Language, Leaderboard, RatingChange, OrgEvent, Pattern, Preferences, Problem, Submission, Thread, UserProfile, UserStats, Verdict } from './types';
 const body = (value: unknown) => JSON.stringify(value);
 const pathId = (id: string) => encodeURIComponent(id);
@@ -61,15 +61,13 @@ export const api = {
   },
   getPatterns: () => request<Pattern[]>('/patterns'),
   getPattern: async (id: string) => (await api.getPatterns()).find((p) => p.id === id),
-  async getProblems() {
-    return request<Problem[]>('/problems');
-  },
-  async getProblemsByPattern(id: string) {
-    return request<Problem[]>(`/patterns/${pathId(id)}/problems`);
+  async getProblems(patterns?: Pattern[]) {
+    const [local, map] = await Promise.all([request<Problem[]>('/problems'), patterns ?? api.getPatterns()]);
+    return practiceList(map, local);
   },
   async getProblem(id: string) {
-    if (id.startsWith('lc-')) {
-      const link = leetcodeProblems(await api.getPatterns()).find((p) => p.id === id);
+    if (id.startsWith('lc-') || id.startsWith('gfg-')) {
+      const link = practiceList(await api.getPatterns(), []).find(p => p.id === id);
       if (link) return link;
     }
     return request<Problem>(`/problems/${pathId(id)}`);
@@ -80,15 +78,17 @@ export const api = {
   getAchievements: () => request<Achievement[]>('/achievements'),
   getBattles: () => store.snapshot().session.status === 'authenticated' ? request<Battle[]>('/battles') : Promise.resolve<Battle[]>([]),
   getBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}`),
-  createBattle: (problemId: string, durationMin: number, ranked = false) => request<Battle>('/battles', { method: 'POST', body: body({ problemId, durationMin, ranked }) }),
+  battleOptions: () => request<Pick<Problem, 'id' | 'title' | 'patternId' | 'patternName'>[]>('/battles/options'),
+  exitLobby: (id: string, action: 'close' | 'leave') => request<void>(`/battles/${pathId(id)}/${action}`, { method: 'POST' }),
+  createBattle: (selection: { problemId: string } | { patternId: string; problemCount: number }, durationMin: number, ranked = false) => request<Battle>('/battles', { method: 'POST', body: body({ ...selection, durationMin, ranked }) }),
   getLeaderboard: (limit = 50) => request<Leaderboard>(`/leaderboard?limit=${limit}`),
   getRatingHistory: () => request<RatingChange[]>('/ratings/history'),
   joinBattle: (code: string) => request<Battle>('/battles/join', { method: 'POST', body: body({ code }) }),
   setBattleReady: (id: string, ready: boolean) => request<Battle>(`/battles/${pathId(id)}/ready`, { method: 'PUT', body: body({ ready }) }),
   startBattle: (id: string) => request<Battle>(`/battles/${pathId(id)}/start`, { method: 'POST' }),
-  getBattleProblem: (id: string) => request<Problem>(`/battles/${pathId(id)}/problem`),
+  getBattleProblem: (id: string, problemId: string) => request<Problem>(`/battles/${pathId(id)}/problem?problemId=${pathId(problemId)}`),
   getBattleSubmissions: (id: string) => request<Submission[]>(`/battles/${pathId(id)}/submissions`),
-  revealBattleHint: (id: string, revealed: number) => request<Battle>(`/battles/${pathId(id)}/hints`, { method: 'POST', body: body({ revealed }) }),
+  revealBattleHint: (id: string, revealed: number, problemId: string) => request<Battle>(`/battles/${pathId(id)}/hints`, { method: 'POST', body: body({ revealed, problemId }) }),
   getEvents: () => request<OrgEvent[]>('/events'),
   getEvent: (id: string) => request<EventDetail>(`/events/${pathId(id)}`),
   getEventStandings: (id: string) => request<EventStandings>(`/events/${pathId(id)}/standings`),
@@ -119,9 +119,23 @@ export const api = {
   getThreads: () => request<Thread[]>('/threads'),
   getThread: async (id: string) => (await api.getThreads()).find((t) => t.id === id),
   auth: {
+    social: async (code?: string) => signedIn(await auth.social(code)),
     register: async (input: auth.RegisterInput) => signedIn(await auth.register(input)),
     login: async (input: auth.LoginInput) => signedIn(await auth.login(input)),
     continueAsGuest: async () => signedIn(await auth.guest()),
+    requestDeletion: () => request<void>('/account/deletion-code', { method: 'POST' }),
+    async deleteAccount(code: string, marketing: boolean) {
+      const id = store.snapshot().session.userId;
+      await request<void>('/account', { method: 'DELETE', body: body({ code, marketing }) });
+      for (const key of Object.keys(localStorage)) {
+        if (['draft', 'event', 'battle'].some(kind => key.startsWith('pattern-battle:' + kind + ':' + id + ':'))) {
+          localStorage.removeItem(key);
+        }
+      }
+      sessionStorage.removeItem('pb-return');
+      store.endSession();
+      window.location.replace('/');
+    },
     async logout() { try { await auth.logout(); } finally { store.endSession(); } },
     me: auth.me,
   },

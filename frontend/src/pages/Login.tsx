@@ -1,69 +1,90 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowRightIcon, EnvelopeSimpleIcon, GithubLogoIcon, GoogleLogoIcon, LockSimpleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, GithubLogoIcon, GoogleLogoIcon } from "@phosphor-icons/react";
 import { Button, Input } from "@/components/ui";
 import { Logo } from "@/components/layout/AppShell";
 import { api } from "@/data/api";
-import { AuthError } from "@/data/auth";
-import { cn } from "@/lib/cn";
+import { providers, reset, sendCode } from "@/data/auth";
 
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "reset" | "social";
 
 export function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  // come back to wherever the guard interrupted, not always the dashboard
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
-  const [mode, setMode] = useState<Mode>("login");
+  const params = new URLSearchParams(location.search);
+  const social = params.get("social");
+  const from = location.state?.from ?? (social && sessionStorage.getItem("pb-return"));
+  const target = typeof from === "string" && /^\/(?![/\\])/.test(from) ? from : "/dashboard";
+  const [mode, setMode] = useState<Mode>(social === "verify" ? "social" : params.get("mode") === "signup" ? "signup" : "login");
+  const [config, setConfig] = useState<Awaited<ReturnType<typeof providers>>>();
+  const [sent, setSent] = useState(mode === "social");
+  const [cooldown, setCooldown] = useState(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [code, setCode] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState(social === "error" ? "Sign-in failed. Check your verified email and try again." :
+    social === "wait" ? "Wait one minute and try signing in again." : social === "mail" ? "Could not send verification email." : "");
+  const [busy, setBusy] = useState(false);
+  const started = useRef(false);
+  const signup = mode === "signup";
+  const login = mode === "login";
+  const title = sent ? "Check your email" : login ? "Sign in" : signup ? "Create your account" : "Reset your password";
 
-  function validate() {
-    const next: Record<string, string> = {};
-    if (!email.trim()) next.email = "Enter your email address.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = "That does not look like a valid email.";
-    if (!password) next.password = "Enter your password.";
-    else if (mode === "signup" && password.length < 8)
-      next.password = "Use at least 8 characters.";
-    if (mode === "signup" && !name.trim()) next.name = "Enter the name other players will see.";
-    return next;
+  function switchTo(next: Mode) {
+    setMode(next); setSent(false); setCode(""); setPassword(""); setError(""); setMessage(""); setCooldown(0);
+    navigate("/login", { replace: true, state: { from: target } });
   }
+  async function run(action: () => Promise<void>) {
+    setBusy(true); setError("");
+    try { await action(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Please try again."); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => {
+    void providers().then(setConfig).catch(api.showError);
+    if (social !== "ready" || started.current) return;
+    started.current = true;
+    void run(async () => { await api.auth.social(); navigate(target, { replace: true }); });
+  }, [social, navigate, target]);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
-  async function onSubmit(e: FormEvent) {
+  async function requestCode() {
+    await sendCode(email.trim(), signup ? "signup" : "reset");
+    setCode(""); setSent(true); setCooldown(60);
+  }
+  function submit(e: FormEvent) {
     e.preventDefault();
-    const next = validate();
-    setErrors(next);
-    if (Object.keys(next).length) return;
-
-    setSubmitting(true);
-    try {
-      if (mode === "signup") {
-        await api.auth.register({ displayName: name, email, password });
-      } else {
-        await api.auth.login({ email, password });
+    void run(async () => {
+      if (!login && !sent) return requestCode();
+      if (mode === "reset") {
+        await reset(email.trim(), password, code);
+        switchTo("login");
+        setMessage("Password changed. Sign in with your new password.");
+        return;
       }
-      navigate(redirectTo, { replace: true });
-    } catch (err) {
-      const message =
-        err instanceof AuthError ? err.message : "Could not reach the server. Try again.";
-      const field = err instanceof AuthError ? (err.field === "displayName" ? "name" : err.field) : undefined;
-      setErrors({ [field ?? "email"]: message });
-    } finally {
-      setSubmitting(false);
-    }
+      if (mode === "social") await api.auth.social(code);
+      else if (signup) await api.auth.register({ displayName: name.trim(), email: email.trim(), password, code });
+      else await api.auth.login({ email: email.trim(), password });
+      navigate(target, { replace: true });
+    });
   }
-
-  async function continueAsGuest() {
-    setSubmitting(true);
-    try {
-      await api.auth.continueAsGuest();
-      navigate(redirectTo, { replace: true });
-    } catch (err) {
-      setErrors({ email: err instanceof Error ? err.message : "Could not start a guest session." });
-    } finally { setSubmitting(false); }
+  function start(provider: "google" | "github") {
+    if (!config?.[provider]) {
+      setError("This provider needs an OAuth client ID and secret in the server settings.");
+      return;
+    }
+    if (config.origin !== window.location.origin) {
+      setError("For social sign-in, open " + config.origin + "/login in your browser.");
+      return;
+    }
+    sessionStorage.setItem("pb-return", target);
+    window.location.assign("/api/auth/" + provider + "/start");
   }
 
   return (
@@ -77,7 +98,7 @@ export function Login() {
             backgroundSize: "26px 26px",
           }}
         />
-        <Logo />
+        <Logo to="/" />
 
         <div className="relative max-w-md">
           <h1 className="text-3xl leading-[1.15] font-bold tracking-[-0.02em] text-text-hi">
@@ -111,123 +132,49 @@ export function Login() {
       <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <Logo />
+            <Logo to="/" />
           </div>
 
-          <h2 className="text-xl font-bold tracking-[-0.01em] text-text-hi">
-            {mode === "login" ? "Sign in" : "Create your account"}
-          </h2>
-          <p className="mt-1.5 text-[13px] text-muted">
-            {mode === "login"
-              ? "Pick up where you left off on the roadmap."
-              : "Start with Two Pointers and build from there."}
+          <h2 className="text-2xl font-bold tracking-tight text-text-hi">{title}</h2>
+          <p className="mt-2 text-sm text-muted">
+            {sent ? `Enter the six-digit code sent to ${email || "your verified provider email"}. It expires in 10 minutes.`
+              : login ? "Pick up where you left off." : "We’ll email you a six-digit verification code."}
           </p>
-
-          <div className="mt-6 flex gap-2">
-            <SocialButton icon={<GoogleLogoIcon size={15} weight="bold" />} label="Google" />
-            <SocialButton icon={<GithubLogoIcon size={15} weight="bold" />} label="GitHub" />
-          </div>
-
-          <div className="my-6 flex items-center gap-3">
-            <span className="h-px flex-1 bg-line" />
-            <span className="num text-[10px] tracking-[0.06em] text-faint uppercase">or</span>
-            <span className="h-px flex-1 bg-line" />
-          </div>
-
-          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-            {mode === "signup" && (
-              <Input
-                label="Display name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="How you appear in battles"
-                error={errors.name}
-                autoComplete="name"
-              />
-            )}
-
-            <Input
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@college.edu"
-              error={errors.email}
-              autoComplete="email"
-              icon={<EnvelopeSimpleIcon size={14} />}
-            />
-
-            <div>
-              <Input
-                label="Password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
-                error={errors.password}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                icon={<LockSimpleIcon size={14} />}
-              />
-              {mode === "login" && (
-                <button
-                  type="button"
-                  disabled
-                  title="Password reset is not available yet"
-                  className="mt-2 text-xs text-muted transition-colors hover:text-accent"
-                >
-                  Forgot your password?
-                </button>
-              )}
+          {config?.localMail && !login && <p className="mt-3 text-xs text-muted">Local preview · Messages go to <a className="text-accent underline" href="http://127.0.0.1:18025" target="_blank" rel="noreferrer">the test inbox</a> only.</p>}
+          {!sent && (login || signup) && <>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <Button variant="secondary" disabled={busy} onClick={() => start("google")} icon={<GoogleLogoIcon weight="bold" />}>Google</Button>
+              <Button variant="secondary" disabled={busy} onClick={() => start("github")} icon={<GithubLogoIcon weight="fill" />}>GitHub</Button>
             </div>
-
-            <Button type="submit" full size="lg" loading={submitting} iconRight={<ArrowRightIcon size={14} />}>
-              {mode === "login" ? "Sign in" : "Create account"}
+            {config && (!config.github || !config.google) && <p className="mt-2 text-xs text-muted">{[!config.google && "Google", !config.github && "GitHub"].filter(Boolean).join(" and ")} sign-in requires setup.</p>}
+            <div className="my-5 flex items-center gap-3 text-xs text-faint"><span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" /></div>
+          </>}
+          <form onSubmit={submit} className="mt-5 flex flex-col gap-4">
+            {signup && !sent && <Input label="Display name" autoComplete="name" required minLength={2} maxLength={60} value={name} onChange={e => setName(e.target.value)} />}
+            {!sent && <Input label="Email" type="email" required maxLength={254} autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />}
+            {sent && <Input label="Verification code" autoComplete="one-time-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={code} onChange={e => setCode(e.target.value)} />}
+            {(login || (signup && !sent) || (mode === "reset" && sent)) && <Input label={mode === "reset" ? "New password" : "Password"} type="password" autoComplete={login ? "current-password" : "new-password"} required minLength={login ? 1 : 8} maxLength={128} placeholder={login ? "Your password" : "At least 8 characters"} value={password} onChange={e => setPassword(e.target.value)} />}
+            {login && <button type="button" disabled={busy} onClick={() => switchTo("reset")} className="self-end text-xs text-accent">Forgot your password?</button>}
+            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+            {message && <p role="status" className="text-sm text-accent">{message}</p>}
+            <Button type="submit" full size="lg" loading={busy} iconRight={<ArrowRightIcon />}>
+              {login ? "Sign in" : !sent ? "Send verification code" : signup ? "Verify and create account" : mode === "reset" ? "Reset password" : "Verify and sign in"}
             </Button>
+            {sent && mode !== "social" && <div className="flex justify-between text-xs text-accent">
+              <button type="button" disabled={busy} onClick={() => { setSent(false); setError(""); }}>Change email</button>
+              <button type="button" disabled={busy || cooldown > 0} onClick={() => void run(requestCode)}>{cooldown ? `Resend in ${cooldown}s` : "Resend code"}</button>
+            </div>}
           </form>
-
-          <p className="mt-6 text-center text-[13px] text-muted">
-            {mode === "login" ? "New to Pattern Battle?" : "Already have an account?"}{" "}
-            <button
-              onClick={() => {
-                setMode(mode === "login" ? "signup" : "login");
-                setErrors({});
-              }}
-              className="font-semibold text-accent transition-opacity hover:opacity-80"
-            >
-              {mode === "login" ? "Create an account" : "Sign in"}
-            </button>
+          <p className="mt-6 text-center text-sm text-muted">
+            {login && "New to AlgoClash? "}
+            <button className="font-semibold text-accent" disabled={busy} onClick={() => switchTo(login ? "signup" : "login")}>{login ? "Create an account" : "Back to sign in"}</button>
           </p>
-
-          <button
-            disabled={submitting}
-            onClick={continueAsGuest}
-            className={cn(
-              "mt-8 w-full rounded-sm border border-dashed border-control py-2.5 text-xs text-muted",
-              "transition-colors hover:border-control-hi hover:text-text",
-            )}
-          >
-            Look around first, without an account
-          </button>
-
-          <p className="mt-6 border-t border-line pt-4 text-[11.5px] leading-relaxed text-faint">
-            Accounts and progress are saved by the local backend. Guests can run code, but their solves do not earn progress.
-          </p>
+          {login && <button disabled={busy} onClick={() => void run(async () => {
+            await api.auth.continueAsGuest();
+            navigate(target, { replace: true });
+          })} className="mt-7 w-full rounded-sm border border-dashed border-control p-3 text-xs text-muted hover:text-accent">Look around first, without an account</button>}
         </div>
       </div>
     </div>
-  );
-}
-
-function SocialButton({ icon, label }: { icon: React.ReactNode; label: string }) {
-  return (
-    <button
-      type="button"
-      disabled
-      title="Social sign-in is not available yet"
-      className="flex h-10 flex-1 items-center justify-center gap-2 rounded-sm border border-control bg-panel text-[13px] text-text transition-colors hover:border-control-hi hover:bg-raised"
-    >
-      {icon}
-      {label}
-    </button>
   );
 }

@@ -4,8 +4,8 @@ import { rateFinishedBattles } from './battles.js';
 
 await initialize();
 const port = Number(process.env.PORT ?? 3001);
-// Expired login sessions are useless; remove them hourly.
-const purge = setInterval(() => void query('DELETE FROM sessions WHERE expires_at<now()').catch((err) => console.error('Session purge:', err.message)), 3600000);
+// Remove expired sessions and verification data hourly.
+const purge = setInterval(() => void query('DELETE FROM sessions WHERE expires_at<now(); DELETE FROM email_codes WHERE expires_at<now(); DELETE FROM sign_in_flows WHERE expires_at<now()').catch((err) => console.error('Session purge:', err.message)), 3600000);
 purge.unref();
 const server = createApp().listen(port, process.env.HOST ?? '127.0.0.1', () => console.log(`API ready at http://127.0.0.1:${port}`));
 // Ranked rooms that finish while nobody is watching still get rated.

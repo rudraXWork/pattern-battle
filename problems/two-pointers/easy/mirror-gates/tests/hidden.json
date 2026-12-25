@@ -1,0 +1,38 @@
+[
+  {
+    "input": "x\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "ab\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "abba\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "abbac\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "zracecar\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "abcda\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "aabcc\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "deeee\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "aaabaaaac\n",
+    "expected": "NO\n"
+  }
+]

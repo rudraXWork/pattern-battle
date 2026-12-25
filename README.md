@@ -1,4 +1,6 @@
-# Pattern Battle
+# AlgoClash
+
+See the [AWS pilot plan and cost estimate](deploy/aws/README.md) for algoclash.dev.
 
 Engineek's pattern-based DSA learning platform. The local implementation uses React + TypeScript/Vite, a Node.js/Express backend, PostgreSQL, and a separate Node.js judge worker. Learners submit **Java 21, Python 3, or C++17** code through Monaco; the application backend contains no Java or Spring Boot.
 
@@ -19,26 +21,28 @@ npm run dev
 
 `setup:local` starts PostgreSQL and builds the sandbox image with Java, Python, and C++. `dev` starts Express, the judge worker, and Vite. Stop those three processes with Ctrl+C. Database data stays in the Docker volume; `docker compose stop db` stops the database without deleting it. The example database credentials are for this loopback-only local setup.
 
-Create an account to save progress, or use **Look around first** to start a guest session. Guests can run code and see their own verdicts; they do not earn solved progress or XP and cannot post community content. No predefined account or real password is committed.
+Set up [email verification and social sign-in](docs/authentication.md) before creating accounts. Create an account to save progress, or use **Look around first** to start a guest session. In local development, guests can run code and see their own verdicts; they do not earn solved progress or XP and cannot post community content. No predefined account or real password is committed.
 
 Open **Questions** to practice one LeetCode exercise per roadmap pattern. Each has its own stdin format, original examples and private tests. **Run samples** checks two examples. **Submit** also runs hidden tests. Results only count here. No LeetCode account is needed.
+
+The landing page includes an 18-second muted video tour. Production code execution and battles require a verified account with an invitation.
 
 ## Implemented locally
 
 - Registration, login, session restoration, and logout with revocable bearer tokens
-- The default demo has 15 graded adaptations in `problems/demo.js`. Restart the API with `PATTERN_CATALOG=original` to list the original five packages and 75 drafts instead. Both sets remain stored so existing rooms and submissions keep working.
+- The default demo has 15 graded adaptations in `problems/demo.js`. Restart the API with `PATTERN_CATALOG=original` to list the seven original packages and 75 drafts instead. Both sets remain stored so existing rooms and submissions keep working.
 - Each demo statement links to its corresponding LeetCode problem. The local tests are independent of LeetCode.
 - Java, Python, and C++ editor with separate local drafts per user, problem, and language
 - Real asynchronous sample runs and full submissions
 - Accepted, Wrong Answer, Compilation Error, Runtime Error, Time Limit Exceeded, Memory Limit Exceeded, and a separate infrastructure-error verdict
 - Measured slowest-test time and peak sandbox memory, saved with each verdict
 - Saved source, verdicts, history, bookmarks, hints, solved progress, and derived statistics
-- Server-backed profile, editor preferences, notifications, doubts/answers/votes/reports, and event creation/registration
-- Private battles for two to four signed-in players: room codes and invitation links, ready-up, shared countdown/timer, Java/Python/C++ submissions, server-calculated scores, personal hint penalties, and post-match review
+- Server-backed profile, editor preferences, notifications, doubts/answers/votes/reports, and account deletion with email verification
+- Private battles for two to four signed-in players with a specific question or up to three random questions from a pattern, room codes and invitation links, ready-up, shared countdown/timer, Java/Python/C++ submissions, server-calculated scores, personal hint penalties, and post-match review
 - Ranked rooms with Glicko-2 battle ratings (provisional `?` ratings, rating changes after each room, a leaderboard and personal rating history); see [docs/friend-battles.md](docs/friend-battles.md#ranked-rooms-and-ratings)
 - Reconnecting restores rooms and personal drafts; scoreboards refresh every three seconds, and other players' source code stays private
 
-- Organizer-run contest events: question set, approval, pause/extend, leaderboard freeze, disqualification, confirm-then-publish results, CSV export and a projector podium reveal; see [docs/events.md](docs/events.md)
+- Events are marked coming soon. The disabled contest module supports question set, approval, pause/extend, leaderboard freeze, disqualification, confirm-then-publish results, CSV export and a projector podium reveal; see [docs/events.md](docs/events.md)
 
 Open **Battlegrounds** to create a room or join with a code. For a local two-player test, use a normal browser window and an incognito window with separate accounts. See [docs/friend-battles.md](docs/friend-battles.md) for the full test flow and scoring rules.
 
@@ -76,4 +80,4 @@ The graded problem is tested with an independent brute-force oracle, determinist
 
 Rudra Narayan Jena, Roshan M. Nair, Ronit Saxena, and Saksham Kamra.
 
-The repository is private because it contains reference solutions and hidden tests. All public question content must be independently created by Engineek. Work for this battle milestone stays on `backend-dev`; integration into `frontend-dev` or `main` is a separate team decision. See [docs/plan.md](docs/plan.md) and [docs/local-backend.md](docs/local-backend.md).
+The repository is private because it contains reference solutions and hidden tests. All public question content must be independently created by Engineek. Check for changes on `main` before integrating development branches. See [docs/plan.md](docs/plan.md) and [docs/local-backend.md](docs/local-backend.md).

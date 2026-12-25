@@ -5,6 +5,7 @@
   "patternId": "p-hashing",
   "patternName": "HashMap & HashSet",
   "difficulty": "MEDIUM",
+  "referenceComplexity": { "time": "O(n) expected", "space": "O(n)" },
   "timeLimitMs": 2000,
   "memoryLimitMb": 128,
   "xp": 70,
