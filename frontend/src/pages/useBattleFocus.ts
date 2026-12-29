@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/data/api';
+import { isPhone } from '@/lib/device';
 import type { Battle } from '@/data/types';
 
 export function useBattleFocus(id: string, phase: Battle['state'] | undefined) {
   const [full, setFull] = useState(!!document.fullscreenElement);
   const [message, setMessage] = useState('');
   const entered = useRef(false);
-  const supported = document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+  // Phones only play casual rooms, where the on-screen keyboard makes fullscreen unusable.
+  const supported = !isPhone && document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
 
   async function enter() {
     if (!supported || document.fullscreenElement) return;
@@ -48,30 +50,32 @@ export function useBattleFocus(id: string, phase: Battle['state'] | undefined) {
         away = false;
       }
     }
+    // The keyboard and notification shade blur a phone's window without leaving the page.
+    function windowBlur() { if (!isPhone) blur(); }
     function blur() {
       clearTimeout(pending);
       pending = undefined;
       report('away');
     }
     function focus() {
-      if (!document.hidden && document.hasFocus() && (!supported || document.fullscreenElement)) away = false;
+      if (!document.hidden && (isPhone || document.hasFocus()) && (!supported || document.fullscreenElement)) away = false;
     }
     function visibility() { if (document.hidden) blur(); else focus(); }
 
     document.addEventListener('fullscreenchange', fullscreen);
     document.addEventListener('visibilitychange', visibility);
-    window.addEventListener('blur', blur);
+    window.addEventListener('blur', windowBlur);
     window.addEventListener('focus', focus);
     window.addEventListener('pagehide', blur);
     if (phase === 'LIVE') {
-      if (document.hidden || !document.hasFocus()) blur();
+      if (document.hidden || (!isPhone && !document.hasFocus())) blur();
       else if (supported && !document.fullscreenElement) report('fullscreen');
     }
     return () => {
       clearTimeout(pending);
       document.removeEventListener('fullscreenchange', fullscreen);
       document.removeEventListener('visibilitychange', visibility);
-      window.removeEventListener('blur', blur);
+      window.removeEventListener('blur', windowBlur);
       window.removeEventListener('focus', focus);
       window.removeEventListener('pagehide', blur);
     };

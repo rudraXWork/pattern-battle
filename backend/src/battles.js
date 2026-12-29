@@ -6,6 +6,7 @@ import { requireUser, requireJudge } from './auth.js';
 import { loadCatalog } from '../../problems/catalog.js';
 import * as data from './data.js';
 import * as rating from './rating.js';
+import { requireComputer } from './device.js';
 
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 
@@ -32,10 +33,12 @@ function live(row) {
   if (row.finished_at || row.server_now >= row.ends_at) fail(409, 'This battle has finished.');
 }
 
-export async function checkBattleSubmission(db, id, user, problemId) {
+export async function checkBattleSubmission(db, id, req, problemId) {
+  const { user } = req;
   if (user.guest) fail(403, 'Sign in with an account to play friend battles.');
   const row = await room(db, id, user.id, true);
   live(row);
+  requireComputer(req, row.ranked);
   assigned(row, problemId);
 }
 
@@ -172,6 +175,7 @@ battleRoutes.post('/', requireJudge, async (req, res) => {
     z.strictObject({ ...settings, problemId: z.string().min(1).max(100) }),
     z.strictObject({ ...settings, patternId: z.string().min(1).max(100), problemCount: z.number().int().min(1).max(3) }),
   ]).parse(req.body);
+  requireComputer(req, input.ranked);
   const id = randomUUID();
   await transaction(async (db) => {
     const options = await available(db, req.user.id);
@@ -193,6 +197,7 @@ battleRoutes.post('/join', requireJudge, async (req, res) => {
     const { rows } = await db.query('SELECT user_id FROM battle_players WHERE battle_id=$1', [row.id]);
     if (rows.some((p) => p.user_id === req.user.id)) return row.id;
     if (row.starts_at) fail(409, 'This room has already started.');
+    requireComputer(req, row.ranked);
     if (rows.length >= 4) fail(409, 'This room is full (four players).');
     await db.query('INSERT INTO battle_players(battle_id,user_id) VALUES($1,$2)', [row.id, req.user.id]);
     // A late arrival must be seen by everyone before the host starts.
@@ -225,6 +230,7 @@ battleRoutes.put('/:id/ready', requireJudge, async (req, res) => {
   await transaction(async (db) => {
     const row = await room(db, req.params.id, req.user.id, true);
     if (row.starts_at) fail(409, 'The lobby is closed.');
+    requireComputer(req, row.ranked && ready);
     await db.query('UPDATE battle_players SET ready=$3 WHERE battle_id=$1 AND user_id=$2', [row.id, req.user.id, ready]);
   });
   res.json(await snapshot(req.params.id, req.user.id));

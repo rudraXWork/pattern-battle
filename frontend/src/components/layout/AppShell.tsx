@@ -138,7 +138,7 @@ export function AppShell() {
             </div>
 
             <button
-              className="rounded-sm p-2 text-muted transition-colors hover:bg-panel hover:text-text lg:hidden"
+              className="rounded-sm p-2 pointer-coarse:p-3 text-muted transition-colors hover:bg-panel hover:text-text lg:hidden"
               onClick={() => setMenuOpen((o) => !o)}
               aria-label={menuOpen ? "Close menu" : "Open menu"}
             >

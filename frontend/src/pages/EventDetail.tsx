@@ -173,7 +173,7 @@ function Arena({ eventId, event, standings, paused, onSubmitted }: { eventId: st
   }, [eventId, selected]);
   const mine = standings?.rows.find((r) => r.isYou);
   return (
-    <div className="grid gap-4 lg:grid-cols-[220px_1fr_1fr]">
+    <div className="grid gap-4 *:min-w-0 lg:grid-cols-[220px_1fr_1fr]">
       <Panel className="flex flex-col gap-1 self-start">
         {problems.map((p, i) => {
           const cell = mine?.cells.find((c) => c.problemId === p.id);

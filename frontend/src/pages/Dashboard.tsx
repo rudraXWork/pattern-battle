@@ -120,7 +120,7 @@ export function Dashboard() {
       </div>
 
       {/* 2 and 3 - progress, then the next action */}
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+      <div className="mt-8 grid gap-6 *:min-w-0 lg:grid-cols-[1.35fr_1fr]">
         <div>
           <SectionTitle
             action={

@@ -100,7 +100,7 @@ export function createApp({ deliver, profile, eventsEnabled = false } = {}) {
     const job = await transaction(async (db) => {
       // Serialize admissions so simultaneous players cannot overflow the local queue.
       await db.query('SELECT pg_advisory_xact_lock(7284102)');
-      if (input.battleId) await checkBattleSubmission(db, input.battleId, req.user, input.problemId);
+      if (input.battleId) await checkBattleSubmission(db, input.battleId, req, input.problemId);
       const eventSec = input.eventId ? await checkEventSubmission(db, input.eventId, req.user, input.problemId) : null;
       await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE', [req.user.id]);
       const { rows: [count] } = await db.query("SELECT count(*)::int AS n FROM submissions WHERE user_id=$1 AND verdict IN ('PENDING','RUNNING')", [req.user.id]);

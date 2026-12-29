@@ -14,7 +14,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-1 border-b border-line", className)} role="tablist">
+    <div className={cn("flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]", className)} role="tablist">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -24,7 +24,7 @@ export function Tabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "relative -mb-px border-b-2 px-3 py-2 text-[13px] transition-colors duration-100",
+              "relative -mb-px shrink-0 border-b-2 px-3 py-2 text-[13px] whitespace-nowrap pointer-coarse:py-3 transition-colors duration-100",
               active
                 ? "border-accent text-text-hi"
                 : "border-transparent text-muted hover:text-text",
@@ -59,7 +59,7 @@ export function Segmented<T extends string>({
           key={opt.value}
           onClick={() => onChange(opt.value)}
           className={cn(
-            "rounded-xs px-2.5 py-1 text-xs transition-colors duration-100",
+            "rounded-xs px-2.5 py-1 text-xs pointer-coarse:px-3 pointer-coarse:py-2.5 transition-colors duration-100",
             opt.value === value
               ? "bg-accent/12 text-accent"
               : "text-muted hover:text-text",
@@ -113,7 +113,7 @@ export function Select<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-sm border bg-surface px-3 text-[13px] transition-colors duration-100",
+          "flex h-9 pointer-coarse:h-11 w-full items-center justify-between gap-2 rounded-sm border bg-surface px-3 text-[13px] transition-colors duration-100",
           open ? "border-accent" : "border-control hover:border-control-hi",
           selected ? "text-text" : "text-muted",
         )}
@@ -134,7 +134,7 @@ export function Select<T extends string>({
                   onChange(null);
                   setOpen(false);
                 }}
-                className="flex w-full items-center px-3 py-1.5 text-left text-[13px] text-muted hover:bg-panel hover:text-text"
+                className="flex w-full items-center px-3 py-1.5 pointer-coarse:py-2.5 text-left text-[13px] text-muted hover:bg-panel hover:text-text"
               >
                 {placeholder}
               </button>
@@ -150,7 +150,7 @@ export function Select<T extends string>({
                   setOpen(false);
                 }}
                 className={cn(
-                  "flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-panel",
+                  "flex w-full items-center justify-between gap-2 px-3 py-1.5 pointer-coarse:py-2.5 text-left text-[13px] hover:bg-panel",
                   opt.value === value ? "text-accent" : "text-text",
                 )}
               >

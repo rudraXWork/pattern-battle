@@ -79,7 +79,7 @@ export function Modal({
             aria-modal="true"
             aria-label={title}
             style={{ width }}
-            className="relative max-h-[86vh] max-w-full overflow-y-auto rounded-md border border-line-strong bg-panel outline-none"
+            className="relative max-h-[86vh] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-line-strong bg-panel outline-none"
             initial={reduce ? false : { opacity: 0, y: 8, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.99 }}

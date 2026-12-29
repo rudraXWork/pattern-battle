@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Page, PageHeader } from '@/components/layout/AppShell';
-import { Button, ButtonLink, EmptyState, Field, Input, Panel, Tag, VerdictLabel } from '@/components/ui';
+import { Button, ButtonLink, EmptyState, Field, Input, Panel, Segmented, Tag, VerdictLabel } from '@/components/ui';
 import { JudgePanel } from '@/components/domain/JudgePanel';
 import { useBattleFocus } from './useBattleFocus';
 import { Statement } from './Solve';
@@ -10,6 +10,8 @@ import { api, starters } from '@/data/api';
 import { useAppState } from '@/data/store';
 import type { Battle, BattlePlayer, Language, Problem, Submission } from '@/data/types';
 import { ratingLabel, signed } from '@/lib/format';
+import { isPhone } from '@/lib/device';
+import { cn } from '@/lib/cn';
 
 const selectClass = 'h-10 w-full rounded-sm border border-control bg-surface px-3 text-sm text-text';
 function time(n: number) { return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; }
@@ -81,7 +83,7 @@ export function Battlegrounds() {
           </fieldset>
         </> : <Field label="Question" htmlFor="battle-question"><select id="battle-question" value={problemId} onChange={(e) => setProblemId(e.target.value)} className={selectClass}>{problems.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>}
         <Field label="Battle length" htmlFor="battle-duration"><select id="battle-duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={selectClass}>{[5,15,30,60].map((n) => <option key={n} value={n}>{n} minutes</option>)}</select></Field>
-        <label className="flex items-start gap-3 text-sm text-text"><input type="checkbox" checked={ranked} onChange={(e) => setRanked(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-accent)]" /><span><span className="font-medium text-text-hi">Ranked</span><span className="block text-xs text-muted">Everyone’s battle rating moves when the room finishes. Finishing above a player counts as a win against them.</span></span></label>
+        <label className="flex items-start gap-3 text-sm text-text"><input type="checkbox" checked={ranked} disabled={isPhone} onChange={(e) => setRanked(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--color-accent)]" /><span><span className="font-medium text-text-hi">Ranked</span><span className="block text-xs text-muted">Everyone’s battle rating moves when the room finishes. Finishing above a player counts as a win against them.{isPhone && ' Ranked rooms need a computer.'}</span></span></label>
         <p className="text-xs text-muted">Only questions with hidden tests are available for battles.</p>
         <Button type="submit" loading={busy === 'create'} disabled={!!busy || (random ? count > available : !problemId)}>Create room</Button>
       </form></Panel>
@@ -103,6 +105,7 @@ export function BattleRoom() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [index, setIndex] = useState(0);
+  const [pane, setPane] = useState<'problem' | 'code' | 'scores'>('problem');
   const { session } = useAppState();
   const [room, setRoom] = useState<Battle | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -158,6 +161,7 @@ export function BattleRoom() {
   if (phase === 'COUNTDOWN' && room?.startsAt && clock >= Date.parse(room.startsAt)) phase = 'LIVE';
   if (phase === 'LIVE' && room?.endsAt && clock >= Date.parse(room.endsAt)) phase = 'FINISHED';
   const screen = useBattleFocus(id, phase);
+  useEffect(() => { setPane(phase === 'FINISHED' ? 'scores' : 'problem'); }, [id, phase]);
   useEffect(() => {
     if (!active || (phase !== 'LIVE' && phase !== 'FINISHED')) return;
     let stopped = false;
@@ -193,9 +197,14 @@ export function BattleRoom() {
   const winners = room.players.filter((p) => room.winnerIds.includes(p.id));
   const host = room.hostId === session.userId;
   const revealed = problem?.hintsRevealed ?? 0;
+  const playing = phase === 'LIVE' || phase === 'FINISHED';
+  // Below lg one pane shows at a time; wider screens show everything.
+  const only = (name: typeof pane) => playing && pane !== name ? 'max-lg:hidden' : '';
+  const needsComputer = isPhone && room.ranked && phase !== 'FINISHED';
   const blocked = phase === 'LIVE' && screen.supported && !screen.full;
   const alerts = room.players.filter(p => !p.isYou && p.focusAlert);
   const attempts = history.filter(s => s.problemId === active);
+  if (needsComputer) return <Page><Panel><EmptyState title="Ranked battles need a computer" body="Open this room on a laptop or desktop to play. On your phone you can practise and play casual rooms." action={<div className="flex flex-wrap justify-center gap-2">{phase === 'LOBBY' && <Button variant="secondary" disabled={busy} onClick={() => void exitLobby(host)}>{host ? 'Close lobby' : 'Leave lobby'}</Button>}<ButtonLink to="/battlegrounds">All rooms</ButtonLink></div>} /></Panel></Page>;
   return <Page>
     {blocked && <div className="fixed inset-0 z-50 grid place-items-center bg-bg/95 p-6">
       <Panel className="max-w-md text-center">
@@ -213,9 +222,15 @@ export function BattleRoom() {
         </div>)}
     </div>}
     <div inert={blocked}>
+    {playing && <div className="sticky top-16 z-20 -mx-4 -mt-6 mb-4 flex items-center justify-between gap-3 border-b border-line bg-bg px-4 py-2 lg:hidden">
+      <Segmented value={pane} onChange={setPane} options={[{ value: 'problem', label: 'Problem' }, { value: 'code', label: 'Code' }, { value: 'scores', label: 'Scores' }]} />
+      <span className="num shrink-0 text-sm font-semibold text-text-hi">{phase === 'LIVE' ? time(seconds) : 'Finished'}</span>
+    </div>}
+    <div className={only('scores')}>
     <PageHeader title={room.problemCount > 1 ? `${room.patternName} · ${room.problemCount} questions` : room.problems[0]?.title ?? 'Friend battle'} subtitle={`${room.ranked ? 'Ranked' : 'Casual'} private room ${room.code} · ${room.players.length}/4 players`} action={<ButtonLink to="/battlegrounds" variant="secondary">All rooms</ButtonLink>} />
+    </div>
     {error && <p role="alert" className="mb-3 text-sm text-danger">{error}</p>}
-    <Panel className="mb-4">
+    <Panel className={cn('mb-4', only('scores'))}>
       <div className="flex flex-wrap items-center gap-3">
         <span className="num font-semibold text-accent">{room.code}</span>
         {phase === 'LOBBY' && <><Button variant="secondary" size="sm" onClick={() => void copyInvite()}>Copy invitation link</Button><Button loading={busy} onClick={() => {
@@ -229,16 +244,16 @@ export function BattleRoom() {
         {phase === 'FINISHED' && <p className="ml-auto font-semibold text-accent" role="status">{room.state !== 'FINISHED' || room.pendingSubmissions ? 'Time is up · judging queued submissions…' : winners.length ? `${winners.map((p) => p.name).join(' & ')} ${winners.length > 1 ? 'tie for the win' : 'wins'}` : 'Battle finished · no accepted solutions'}{room.ranked && phase === 'FINISHED' && room.state === 'FINISHED' && !room.pendingSubmissions && <span className="block text-xs font-normal text-muted">{!room.rated ? 'Updating ratings…' : room.players.some((p) => p.ratingChange !== null) ? 'Ratings updated' : 'Unrated · nobody solved'}</span>}</p>}
       </div>
       {phase !== 'FINISHED' && <p className="mt-3 text-sm text-text">
-        {!screen.supported ? 'Fullscreen is unavailable here.' : phase === 'LOBBY' ? 'Ready opens fullscreen.' : 'Stay in fullscreen.'} During play, leaving fullscreen or switching tabs or windows alerts the other players.
+        {isPhone ? 'During play, switching to another tab or app alerts the other players.' : <>{!screen.supported ? 'Fullscreen is unavailable here.' : phase === 'LOBBY' ? 'Ready opens fullscreen.' : 'Stay in fullscreen.'} During play, leaving fullscreen or switching tabs or windows alerts the other players.</>}
       </p>}
       {screen.message && <p role="alert" className="mt-2 text-sm text-danger">{screen.message}</p>}
       <p className="mt-3 text-xs text-muted">{phase === 'LOBBY' ? 'Share the code or invitation link. Joining resets readiness so everyone can see the final lineup.' : 'Each solved question earns 100 points minus 10 per hint used on it. Ties go to whoever reached the score first, excluding judge time.'}{room.ranked && ' Ranked: ratings move once the room finishes and every queued submission is judged.'}</p>
     </Panel>
-    <Panel className="mb-4 overflow-x-auto"><h2 className="mb-3 font-semibold text-text-hi">{phase === 'LOBBY' ? 'Players' : 'Scoreboard'}</h2>
+    <Panel className={cn('mb-4 overflow-x-auto', only('scores'))}><h2 className="mb-3 font-semibold text-text-hi">{phase === 'LOBBY' ? 'Players' : 'Scoreboard'}</h2>
       {room.players.map(p => p.focusAlert && <p key={p.id} className="mt-2 text-sm text-amber-200">
         {p.name} · {p.focusAlert.count} screen {p.focusAlert.count === 1 ? 'alert' : 'alerts'} · Last {p.focusAlert.reason === 'fullscreen' ? 'left fullscreen' : 'switched away'} at {new Date(p.focusAlert.at).toLocaleTimeString()}
       </p>)}
-      <table className="w-full text-left text-sm"><thead className="text-xs text-muted"><tr><th className="pb-2">Player</th><th className="pb-2">{phase === 'LOBBY' ? 'Ready' : 'Score'}</th><th className="pb-2">Submission</th><th className="pb-2">Solve time</th>{room.ranked && <th className="pb-2">Rating</th>}</tr></thead><tbody>{room.players.map((p) => <tr key={p.id} className="border-t border-line"><td className="py-3">{p.name}{p.isYou ? ' (you)' : ''}{p.id === room.hostId ? ' · host' : ''}</td><td>{phase === 'LOBBY' ? p.ready ? 'Ready' : 'Waiting' : `${p.score} pts · ${p.solvedCount}/${room.problemCount} solved`}</td><td>{p.lastVerdict ? <VerdictLabel value={p.lastVerdict} /> : '—'}</td><td className="num">{p.elapsedSec === null ? '—' : time(p.elapsedSec)}</td>{room.ranked && <td><RatingCell player={p} /></td>}</tr>)}</tbody></table>
+      <table className="w-full text-left text-sm [&_td]:pr-3 [&_th]:pr-3"><thead className="text-xs text-muted"><tr><th className="pb-2">Player</th><th className="pb-2">{phase === 'LOBBY' ? 'Ready' : 'Score'}</th><th className="pb-2 max-sm:hidden">Submission</th><th className="pb-2">Solve time</th>{room.ranked && <th className="pb-2">Rating</th>}</tr></thead><tbody>{room.players.map((p) => <tr key={p.id} className="border-t border-line"><td className="py-3">{p.name}{p.isYou ? ' (you)' : ''}{p.id === room.hostId ? ' · host' : ''}</td><td>{phase === 'LOBBY' ? p.ready ? 'Ready' : 'Waiting' : `${p.score} pts · ${p.solvedCount}/${room.problemCount} solved`}</td><td className="max-sm:hidden">{p.lastVerdict ? <VerdictLabel value={p.lastVerdict} /> : '—'}</td><td className="num">{p.elapsedSec === null ? '—' : time(p.elapsedSec)}</td>{room.ranked && <td><RatingCell player={p} /></td>}</tr>)}</tbody></table>
       <p className="mt-2 text-xs text-muted">Updates automatically every few seconds. Refreshing or reconnecting restores your room.</p>
     </Panel>
     {phase === 'LOBBY' && <Panel>
@@ -246,17 +261,17 @@ export function BattleRoom() {
       <ol className="my-3 list-inside list-decimal text-sm">{room.problems.map(p => <li key={p.id}>{p.title} · {p.difficulty.toLowerCase()}</li>)}</ol>
       <p className="text-sm text-muted">At least two players must join and everyone must be ready. Questions open after a five-second countdown.</p>
     </Panel>}
-    {(phase === 'LIVE' || phase === 'FINISHED') && room.problemCount > 1 && <div className="mb-4 flex flex-wrap gap-2">
-      {room.problems.map((p,i) => <Button key={p.id} variant={index === i ? 'primary' : 'secondary'} disabled={busy} aria-pressed={index === i} onClick={() => setIndex(i)}>{i+1}. {p.title}{p.solved ? ' ✓' : ''}</Button>)}
+    {(phase === 'LIVE' || phase === 'FINISHED') && room.problemCount > 1 && <div className={cn('mb-4 flex flex-wrap gap-2', pane === 'scores' && 'max-lg:hidden')}>
+      {room.problems.map((p,i) => <Button key={p.id} variant={index === i ? 'primary' : 'secondary'} disabled={busy} aria-pressed={index === i} onClick={() => setIndex(i)}>{i+1}<span className={pane === 'code' ? 'max-lg:sr-only' : ''}>. {p.title}</span>{p.solved ? ' ✓' : ''}</Button>)}
     </div>}
     {problem && problem.id === active && (phase === 'LIVE' || phase === 'FINISHED') && <>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="max-h-[650px] overflow-auto"><Statement problem={problem} />
+      <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
+        <Panel className={cn('lg:max-h-[650px] lg:overflow-auto', only('problem'))}>{room.problemCount === 1 && <h2 className="mb-3 font-semibold text-text-hi lg:hidden">{problem.title}</h2>}<Statement problem={problem} />
           <div className="mt-5 flex flex-col gap-3"><h2 className="font-semibold text-text-hi">Your hints</h2>{Array.from({ length: problem.hintCount ?? problem.hints.length }, (_, i) => problem.hints[i]).map((hint,i) => <div key={i} className="rounded-sm border border-line p-3">{i < revealed && hint ? <p className="text-sm text-text">{hint}</p> : <Button variant="secondary" size="sm" loading={busy} disabled={phase !== 'LIVE' || i > revealed} onClick={() => void change(async () => { const next = await api.revealBattleHint(id,i+1,active); setProblem(await api.getBattleProblem(id, active)); return next; })}>Reveal hint {i+1} (−10 points)</Button>}</div>)}</div>
         </Panel>
-        <Panel flush className="flex h-[650px] min-h-0 flex-col overflow-hidden"><JudgePanel key={active} problem={problem} language={language} onLanguageChange={(next) => { setLanguage(next); localStorage.setItem(draftKey + ':language',next); }} source={drafts[language]} onSourceChange={(text) => { setDrafts((old) => ({ ...old, [language]: text })); localStorage.setItem(draftKey + ':' + language,text); }} battleId={id} disabled={phase !== 'LIVE'} onSubmitted={(s) => { setHistory((old) => [s,...old.filter((x) => x.id !== s.id)]); void api.getBattle(id).then(received).catch(api.showError); }} /></Panel>
+        <Panel flush className={cn('flex min-h-80 flex-col overflow-hidden lg:h-[650px]', room.problemCount > 1 ? 'h-[calc(100dvh-13.5rem)]' : 'h-[calc(100dvh-9.75rem)]', only('code'))}><JudgePanel key={active} problem={problem} language={language} onLanguageChange={(next) => { setLanguage(next); localStorage.setItem(draftKey + ':language',next); }} source={drafts[language]} onSourceChange={(text) => { setDrafts((old) => ({ ...old, [language]: text })); localStorage.setItem(draftKey + ':' + language,text); }} battleId={id} disabled={phase !== 'LIVE'} onSubmitted={(s) => { setHistory((old) => [s,...old.filter((x) => x.id !== s.id)]); void api.getBattle(id).then(received).catch(api.showError); }} /></Panel>
       </div>
-      <Panel className="mt-4"><h2 className="mb-3 font-semibold text-text-hi">Your submissions · {phase === 'FINISHED' ? 'post-match review' : 'this question'}</h2>{!attempts.length && <p className="text-sm text-muted">Your own submissions will appear here. Sample runs do not score.</p>}{attempts.map((s) => <details key={s.id} className="rule py-3 text-sm"><summary className="cursor-pointer">{s.mode === 'SAMPLES' ? 'Samples · ' : ''}{s.language} · {s.verdict.replaceAll('_',' ')} · {s.testsPassed}/{s.totalTests} tests · {s.executionTimeMs}ms{s.memoryKb != null ? ` · ${(s.memoryKb / 1024).toFixed(1)}MB` : ''}</summary><pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-sm bg-surface p-3 text-xs">{s.sourceCode}</pre></details>)}</Panel>
+      <Panel className={cn('mt-4', only('scores'))}><h2 className="mb-3 font-semibold text-text-hi">Your submissions · {phase === 'FINISHED' ? 'post-match review' : 'this question'}</h2>{!attempts.length && <p className="text-sm text-muted">Your own submissions will appear here. Sample runs do not score.</p>}{attempts.map((s) => <details key={s.id} className="rule py-3 text-sm"><summary className="cursor-pointer">{s.mode === 'SAMPLES' ? 'Samples · ' : ''}{s.language} · {s.verdict.replaceAll('_',' ')} · {s.testsPassed}/{s.totalTests} tests · {s.executionTimeMs}ms{s.memoryKb != null ? ` · ${(s.memoryKb / 1024).toFixed(1)}MB` : ''}</summary><pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-sm bg-surface p-3 text-xs">{s.sourceCode}</pre></details>)}</Panel>
     </>}
     </div>
   </Page>;

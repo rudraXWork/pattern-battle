@@ -107,8 +107,8 @@ export function Questions() {
       />
 
       {/* today's run: the progression layer that keeps this from being a spreadsheet */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-md border border-accent/30 bg-panel p-3.5 sm:col-span-2">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-md border border-accent/30 bg-panel p-3.5 col-span-2">
           <div className="mb-1.5 flex items-center gap-2">
             <TargetIcon size={13} className="text-accent" />
             <span className="num text-[10px] tracking-[0.06em] text-muted uppercase">

@@ -4,6 +4,8 @@ import { cn } from "@/lib/cn";
 import { Button, Skeleton, VerdictLabel } from "@/components/ui";
 import { api } from "@/data/api";
 import { useAppState } from "@/data/store";
+import { isTouch } from "@/lib/device";
+import { TouchEditor } from "./TouchEditor";
 import type { Language, Problem, Submission, Verdict } from "@/data/types";
 
 const languages: Record<Language, { label: string; editor: string; file: string }> = {
@@ -94,21 +96,21 @@ export function JudgePanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="num flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5 text-xs text-muted">
         <div className="flex items-center gap-3">
-          <select aria-label="Language" value={language} onChange={(e) => onLanguageChange(e.target.value as Language)} disabled={running} className="h-7 rounded-sm border border-control bg-surface px-2 text-[12px] text-text hover:border-control-hi focus:border-accent focus:outline-none">
+          <select aria-label="Language" value={language} onChange={(e) => onLanguageChange(e.target.value as Language)} disabled={running} className="h-7 pointer-coarse:h-9 rounded-sm border border-control bg-surface px-2 text-[12px] text-text hover:border-control-hi focus:border-accent focus:outline-none">
             {(Object.keys(languages) as Language[]).map((item) => <option key={item} value={item}>{languages[item].label}</option>)}
           </select>
-          <span>{languages[language].file}</span>
+          <span className="hidden sm:inline">{languages[language].file}</span>
         </div>
         <span>
-          Limit: {problem.timeLimitMs / 1000}s / test &middot; {problem.memoryLimitMb}MB
+          <span className="hidden sm:inline">Limit: </span>{problem.timeLimitMs / 1000}s / test &middot; {problem.memoryLimitMb}MB
         </span>
       </div>
 
       <div className="min-h-0 flex-1">
-        <Suspense fallback={<EditorFallback />}>
+        {isTouch ? <TouchEditor key={language} value={source} onChange={onSourceChange} label={`${languages[language].label} code`} /> : <Suspense fallback={<EditorFallback />}>
           <MonacoEditor
             height="100%"
             language={languages[language].editor}
@@ -132,12 +134,12 @@ export function JudgePanel({
               scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
             }}
           />
-        </Suspense>
+        </Suspense>}
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-4 py-3">
-        <span className="num text-[11.5px] text-muted">{problem.source === "DRAFT" ? "Draft · sample checks only" : "stdin / stdout"} &middot; {languages[language].label}</span>
-        <div className="flex items-center gap-2">
+        <span className="num hidden text-[11.5px] text-muted sm:inline">{problem.source === "DRAFT" ? "Draft · sample checks only" : "stdin / stdout"} &middot; {languages[language].label}</span>
+        <div className="flex flex-1 items-center justify-end gap-2">
           <Button variant="secondary" size="sm" icon={<PlayIcon size={13} />} disabled={running || blocked} onClick={() => void submit("SAMPLES")}>
             Run samples
           </Button>

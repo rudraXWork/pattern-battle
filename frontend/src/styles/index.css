@@ -135,3 +135,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* iOS zooms the page when a focused field's text is under 16px. Outside a layer so it wins over
+   the size utilities on each field. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

@@ -67,7 +67,7 @@ export function Solve() {
   return (
     <div className="flex h-[calc(100dvh-4rem)] flex-col">
       {/* problem bar */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 lg:px-6">
+      <div className={cn("shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 lg:flex lg:px-6", mobilePane === "code" ? "hidden" : "flex")}>
         <Link
           to={`/questions?pattern=${problem.patternId}`}
           className="flex items-center gap-1.5 text-[12.5px] text-muted transition-colors hover:text-text"
@@ -101,7 +101,7 @@ export function Solve() {
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(340px,42%)_1fr]">
+      <div className="grid min-h-0 flex-1 *:min-w-0 lg:grid-cols-[minmax(340px,42%)_1fr]">
         {/* left: statement, hints, submissions */}
         <div
           className={cn(

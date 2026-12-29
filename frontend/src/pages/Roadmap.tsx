@@ -38,7 +38,7 @@ export function Roadmap() {
   const totalProblems = patterns.reduce((sum, p) => sum + p.total, 0);
 
   return (
-    <Page className="flex h-[calc(100dvh-4rem)] flex-col">
+    <Page className="flex flex-col md:h-[calc(100dvh-4rem)]">
       <PageHeader
         title="Your DSA journey"
         subtitle={`${roadmapSize} unique questions across ${patterns.length || 15} patterns. Select a pattern to see its questions.`}
@@ -60,9 +60,12 @@ export function Roadmap() {
 
       <div className="min-h-0 flex-1">
         {patterns.length === 0 ? (
-          <Skeleton className="h-full w-full" />
+          <Skeleton className="h-96 w-full md:h-full" />
         ) : (
-          <RoadmapMap patterns={patterns} onOpen={setSelected} />
+          <>
+            <div className="hidden h-full md:block"><RoadmapMap patterns={patterns} onOpen={setSelected} /></div>
+            <PatternList patterns={patterns} onOpen={setSelected} />
+          </>
         )}
       </div>
 
@@ -112,12 +115,12 @@ export function Roadmap() {
                 return p.externalUrl ? (
                   <a key={p.id} href={p.externalUrl} target="_blank" rel="noopener noreferrer" className={row}>
                     {label}
-                    <span className="flex w-20 items-center justify-end gap-1 text-xs text-muted">{p.source === "GFG" ? "GFG" : "LeetCode"} <ArrowSquareOutIcon size={13} /></span>
+                    <span className="flex items-center justify-end gap-1 text-xs text-muted sm:w-20"><span className="hidden sm:inline">{p.source === "GFG" ? "GFG" : "LeetCode"}</span> <ArrowSquareOutIcon size={13} /></span>
                   </a>
                 ) : (
                   <button key={p.id} onClick={() => navigate(`/questions/${p.id}`)} className={row}>
                     {label}
-                    <span className="w-20 text-right text-xs text-accent">{p.solvedByMe ? "Solved" : "Solve here"}</span>
+                    <span className="shrink-0 text-right text-xs text-accent sm:w-20">{p.solvedByMe ? "Solved" : "Solve here"}</span>
                   </button>
                 );
               })}
@@ -163,6 +166,27 @@ export function Roadmap() {
         )}
       </Modal>
     </Page>
+  );
+}
+
+/** The map needs width to be readable, so phones get the same patterns as a list in learning order. */
+function PatternList({ patterns, onOpen }: { patterns: Pattern[]; onOpen: (p: Pattern) => void }) {
+  const ordered = [...patterns].sort((a, b) => a.x - b.x || a.y - b.y);
+  return (
+    <ol className="flex flex-col gap-2 md:hidden">
+      {ordered.map((p, i) => (
+        <li key={p.id}>
+          <button onClick={() => onOpen(p)} className={cn("flex w-full items-center gap-3 rounded-md border bg-panel p-3.5 text-left active:bg-raised", p.status === "IN_PROGRESS" ? "border-accent" : "border-line-strong")}>
+            <span className="num w-5 shrink-0 text-xs text-muted">{p.status === "MASTERED" ? <CheckIcon size={14} weight="bold" className="text-accent" /> : p.status === "LOCKED" ? <LockSimpleIcon size={14} /> : i + 1}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-text-hi">{p.name}</span>
+              <span className="mt-0.5 block text-xs text-muted">{roadmapCount(p.id)} questions{p.total > 0 && ` · ${p.solved}/${p.total} graded solved`}</span>
+            </span>
+            <ArrowRightIcon size={14} className="shrink-0 text-muted" />
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 }
 
