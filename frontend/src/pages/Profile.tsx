@@ -68,7 +68,7 @@ export function Profile() {
             {profile.githubHandle && <span className="num">github.com/{profile.githubHandle}</span>}
             {stats && (
               <span className="num">
-                rank #{thousands(stats.rank)} of {thousands(stats.rankTotal)}
+                {stats.rank ? `global rank #${thousands(stats.rank)} of ${thousands(stats.rankTotal)} · ${thousands(stats.points)} points` : "not globally ranked yet"}
               </span>
             )}
             {stats && (

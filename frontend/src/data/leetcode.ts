@@ -467,7 +467,7 @@ export function practiceList(patterns: Pattern[], local: Problem[]): Problem[] {
       externalNumber: number ?? undefined,
       externalUrl: number ? `https://leetcode.com/problems/${slug}/` : `https://www.geeksforgeeks.org/problems/${slug}/1`,
       solves: 0, acceptance: 0, solvedByMe: false, bookmarked: false, attempts: 0,
-      timeLimitMs: 0, memoryLimitMb: 0, statementMd: "", samples: [], hints: [], xp: 0,
+      timeLimitMs: 0, memoryLimitMb: 0, statementMd: "", samples: [], hints: [], xp: 0, points: 0,
     });
   }
   // The draft builds a matrix, while LeetCode 54 traverses an existing one.

@@ -62,7 +62,11 @@ async function loop() {
       const { rowCount } = await db.query("UPDATE submissions SET verdict=$2,result=$3,finished_at=now() WHERE id=$1 AND verdict='RUNNING' AND worker_id=$4", [job.id,result.verdict,result,id]);
       if (!rowCount) return;
       if (result.verdict === 'ACCEPTED' && job.mode === 'SUBMIT') {
-        await db.query('INSERT INTO solved(user_id,problem_id,submission_id) SELECT id,$2,$3 FROM users WHERE id=$1 AND NOT guest ON CONFLICT DO NOTHING', [job.user_id, job.problem_id, job.id]);
+        await db.query(`INSERT INTO solved(user_id,problem_id,submission_id,hints_used) SELECT u.id,$2,$3,greatest(
+          coalesce((SELECT revealed FROM hints WHERE user_id=u.id AND problem_id=$2),0),
+          coalesce((SELECT CASE WHEN b.problem_id=$2 THEN bp.hints_revealed ELSE coalesce((bp.extra_hints->>$2)::int,0) END
+            FROM battles b JOIN battle_players bp ON bp.battle_id=b.id AND bp.user_id=u.id WHERE b.id=$4),0))
+          FROM users u WHERE u.id=$1 AND NOT u.guest ON CONFLICT DO NOTHING`, [job.user_id, job.problem_id, job.id, job.battle_id ?? null]);
       }
       if (job.battle_id) {
         await db.query(`UPDATE battles b SET finished_at=clock_timestamp() WHERE b.id=$1 AND b.finished_at IS NULL

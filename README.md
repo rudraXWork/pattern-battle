@@ -40,6 +40,7 @@ The landing page includes an 18-second muted video tour. Production code executi
 - Server-backed profile, editor preferences, notifications, doubts/answers/votes/reports, and account deletion with email verification
 - Private battles for two to four signed-in players with a specific question or up to three random questions from a pattern, room codes and invitation links, ready-up, shared countdown/timer, Java/Python/C++ submissions, server-calculated scores, personal hint penalties, and post-match review
 - Ranked rooms with Glicko-2 battle ratings (provisional `?` ratings, rating changes after each room, a leaderboard and personal rating history); see [docs/friend-battles.md](docs/friend-battles.md#ranked-rooms-and-ratings)
+- Global ranking by points from solved questions (Easy 10, Medium 25, Hard 50), separate from battle ratings; see [docs/global-ranking.md](docs/global-ranking.md)
 - Reconnecting restores rooms and personal drafts; scoreboards refresh every three seconds, and other players' source code stays private
 
 - Events are marked coming soon. The disabled contest module supports question set, approval, pause/extend, leaderboard freeze, disqualification, confirm-then-publish results, CSV export and a projector podium reveal; see [docs/events.md](docs/events.md)

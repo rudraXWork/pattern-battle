@@ -2,7 +2,7 @@ import { request, getToken, ApiError } from './http';
 import { store } from './store';
 import * as auth from './auth';
 import { practiceList } from './leetcode';
-import type { Achievement, ActivityEntry, AppNotification, Battle, EventDetail, EventParticipant, EventStandings, Language, Leaderboard, RatingChange, OrgEvent, Pattern, Preferences, Problem, Submission, Thread, UserProfile, UserStats, Verdict } from './types';
+import type { GlobalLeaderboard, Achievement, ActivityEntry, AppNotification, Battle, EventDetail, EventParticipant, EventStandings, Language, Leaderboard, RatingChange, OrgEvent, Pattern, Preferences, Problem, Submission, Thread, UserProfile, UserStats, Verdict } from './types';
 const body = (value: unknown) => JSON.stringify(value);
 const pathId = (id: string) => encodeURIComponent(id);
 async function account() {
@@ -82,6 +82,7 @@ export const api = {
   exitLobby: (id: string, action: 'close' | 'leave') => request<void>(`/battles/${pathId(id)}/${action}`, { method: 'POST' }),
   createBattle: (selection: { problemId: string } | { patternId: string; problemCount: number }, durationMin: number, ranked = false) => request<Battle>('/battles', { method: 'POST', body: body({ ...selection, durationMin, ranked }) }),
   getLeaderboard: (limit = 50) => request<Leaderboard>(`/leaderboard?limit=${limit}`),
+  getGlobalLeaderboard: (limit = 50) => request<GlobalLeaderboard>(`/leaderboard/global?limit=${limit}`),
   getRatingHistory: () => request<RatingChange[]>('/ratings/history'),
   joinBattle: (code: string) => request<Battle>('/battles/join', { method: 'POST', body: body({ code }) }),
   reportBattleFocus: (id: string, reason: 'fullscreen' | 'away') => request<void>(`/battles/${pathId(id)}/focus`, { method: 'POST', body: body({ reason }), keepalive: true }),

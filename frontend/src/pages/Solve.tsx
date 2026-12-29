@@ -83,7 +83,7 @@ export function Solve() {
         ) : (
           <span className="num ml-auto hidden text-[11.5px] text-faint sm:block">
             {thousands(problem.solves)} solves &middot; {problem.acceptance.toFixed(1)}% acceptance
-            &middot; +{problem.xp} XP
+            &middot; +{problem.points} points &middot; +{problem.xp} XP
           </span>
         )}
       </div>

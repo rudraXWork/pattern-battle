@@ -1,6 +1,7 @@
 import { query } from './db.js';
 import { clock } from './contest.js';
 import { provisional } from './rating.js';
+import { GLOBAL_LADDER, pointsFor } from './points.js';
 
 /**
  * SQL condition: the question is in an event whose results are not published yet, and the viewer
@@ -30,7 +31,7 @@ export async function problems(userId = null, { id = null, includeLocked = false
     coalesce((SELECT revealed FROM hints h WHERE h.problem_id=p.id AND h.user_id=$1),0) AS revealed
     FROM problems p WHERE ($2::text IS NULL OR p.id=$2)
       AND ($2 IS NOT NULL OR (p.id LIKE 'demo-%') = $4::boolean) AND ($3 OR NOT ${LOCKED}) ORDER BY p.id`, [userId, id, includeLocked, process.env.PATTERN_CATALOG !== 'original']);
-  return rows.map((r) => withHints({ ...r.data, source: r.data.source ?? 'OWN', solves: r.solves, acceptance: Number(r.acceptance), solvedByMe: r.solved, bookmarked: r.bookmarked, attempts: r.attempts }, r.revealed));
+  return rows.map((r) => withHints({ ...r.data, source: r.data.source ?? 'OWN', points: r.data.source ? 0 : pointsFor(r.data.difficulty), solves: r.solves, acceptance: Number(r.acceptance), solvedByMe: r.solved, bookmarked: r.bookmarked, attempts: r.attempts }, r.revealed));
 }
 
 export async function problem(userId, id, opts = {}) {
@@ -76,13 +77,14 @@ export async function stats(user) {
       expected = new Date(Date.parse(day) - 86400000).toISOString().slice(0, 10);
     }
   }
-  const { rows: [rank] } = await query(`WITH scores AS (SELECT u.id,count(s.problem_id)::int AS score FROM users u LEFT JOIN solved s ON s.user_id=u.id WHERE NOT u.guest GROUP BY u.id) SELECT count(*)::int AS total, (1+count(*) FILTER(WHERE score>$1))::int AS rank FROM scores`, [list.filter((p) => p.solvedByMe).length]);
+  const { rows: [standing] } = await query(`WITH ladder AS (${GLOBAL_LADDER})
+    SELECT (SELECT count(*)::int FROM ladder) AS total, me.rank::int AS rank, me.points FROM (SELECT 1) one LEFT JOIN ladder me ON me.id=$1`, [user?.id ?? null]);
   const rated = user && !user.guest && user.rated_games > 0;
   const ladder = rated
     ? (await query('SELECT (1+count(*) FILTER(WHERE round(rating)>round($1::double precision)))::int AS rank, count(*)::int AS total FROM users WHERE NOT guest AND rated_games>0', [user.rating])).rows[0]
     : { rank: 0, total: 0 };
   const ratingStats = { rating: Math.round(user?.rating ?? 1500), ratingProvisional: provisional(user?.rating_rd ?? 350), ratedGames: user?.rated_games ?? 0, ratingRank: rated ? ladder.rank : 0, ratingRankTotal: rated ? ladder.total : 0 };
-  return { ...ratingStats, username: user?.username ?? 'guest', displayName: user?.display_name ?? 'Guest', level: 1 + Math.floor(points.xp / 1000), xp: points.xp, xpToNext: (1 + Math.floor(points.xp / 1000)) * 1000, streakDays: user?.guest ? 0 : streak, solved: list.filter((p) => p.solvedByMe).length, totalProblems: list.length, accuracy: totals.attempts ? totals.accepted / totals.attempts * 100 : 0, reputation: 0, rank: user && !user.guest ? rank.rank : 0, rankTotal: rank.total, byDifficulty: Object.fromEntries(['EASY','MEDIUM','HARD'].map((d) => [d, { solved: list.filter((p) => p.difficulty === d && p.solvedByMe).length, total: list.filter((p) => p.difficulty === d).length }])), weakPatterns: [] };
+  return { ...ratingStats, username: user?.username ?? 'guest', displayName: user?.display_name ?? 'Guest', level: 1 + Math.floor(points.xp / 1000), xp: points.xp, xpToNext: (1 + Math.floor(points.xp / 1000)) * 1000, streakDays: user?.guest ? 0 : streak, solved: list.filter((p) => p.solvedByMe).length, totalProblems: list.length, accuracy: totals.attempts ? totals.accepted / totals.attempts * 100 : 0, reputation: 0, points: standing.points ?? 0, rank: standing.rank ?? 0, rankTotal: standing.total, byDifficulty: Object.fromEntries(['EASY','MEDIUM','HARD'].map((d) => [d, { solved: list.filter((p) => p.difficulty === d && p.solvedByMe).length, total: list.filter((p) => p.difficulty === d).length }])), weakPatterns: [] };
 }
 
 export async function threads(userId = null) {

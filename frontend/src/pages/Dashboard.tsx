@@ -83,7 +83,7 @@ export function Dashboard() {
       />
 
       {/* 1 - performance */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {stats ? (
           <>
             <StatTile
@@ -108,14 +108,18 @@ export function Dashboard() {
               value={<span className="num">{stats.accuracy.toFixed(1)}%</span>}
             />
             <StatTile
+              label="Global rank"
+              value={<span className="num">{stats.rank ? `#${thousands(stats.rank)}` : "—"}</span>}
+              footer={stats.rank ? `${thousands(stats.points)} points · ${thousands(stats.rankTotal)} ranked` : "Solve a question to get ranked"}
+            />
+            <StatTile
               label="Battle rating"
               value={<span className="num">{ratingLabel(stats.rating, stats.ratingProvisional)}</span>}
               footer={stats.ratingRank ? `#${thousands(stats.ratingRank)} of ${thousands(stats.ratingRankTotal)} on the ladder` : "Play a ranked battle to join the ladder"}
-              className="col-span-2 lg:col-span-1"
             />
           </>
         ) : (
-          Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
+          Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
         )}
       </div>
 
@@ -208,7 +212,7 @@ export function Dashboard() {
                       <span className="block truncate text-[11.5px] text-muted">{p.patternName}</span>
                     </span>
                     <DifficultyLabel value={p.difficulty} />
-                    <span className="num w-10 text-right text-[11px] text-faint">+{p.xp}</span>
+                    <span className="num w-12 text-right text-[11px] text-faint">{p.points} pts</span>
                   </Link>
                 ))}
                 <div className="px-4 py-3">

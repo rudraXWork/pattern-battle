@@ -64,6 +64,8 @@ export interface Problem {
   hintCount?: number;
   hintsRevealed?: number;
   xp: number;
+  /** global ranking points for solving it with at most one hint; 0 when it cannot be graded */
+  points: number;
   source: ProblemSource;
   roadmapDay?: number;
   externalUrl?: string;
@@ -115,6 +117,9 @@ export interface UserStats {
   totalProblems: number;
   accuracy: number;
   reputation: number;
+  /** global ranking points from solved questions */
+  points: number;
+  /** place in the global ranking, 0 before the first solve */
   rank: number;
   rankTotal: number;
   /** Glicko-2 battle rating, rounded. Starts at 1500. */
@@ -210,6 +215,22 @@ export interface Leaderboard {
   players: LeaderboardEntry[];
   total: number;
   me: LeaderboardEntry | null;
+}
+
+export interface GlobalEntry {
+  rank: number;
+  id: string;
+  name: string;
+  /** empty when the player keeps their profile private */
+  handle: string;
+  points: number;
+  solved: number;
+}
+
+export interface GlobalLeaderboard {
+  players: GlobalEntry[];
+  total: number;
+  me: GlobalEntry | null;
 }
 
 export interface RatingChange {
